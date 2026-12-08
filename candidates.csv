@@ -1,0 +1,6 @@
+address,city,zip,area,beds,baths,list_price,rehab_estimate,hoa_monthly,fmr_override,market_rent,listing_url,notes
+EXAMPLE 1 - 123 Sample St,Midwest City,73110,OKC,3,1.5,145000,8000,,,,,"Example row - replace with a real listing"
+EXAMPLE 2 - 456 Demo Ave,Moore,73160,OKC,4,2,189000,5000,,,,,"Example row - 4BR gets the higher FMR tier"
+EXAMPLE 3 - 789 Test Rd,Norman,73071,OKC,3,2,205000,0,,,,,"Example row - move-in ready but pricier"
+EXAMPLE 4 - 321 Fixer Ln,Bethany,73008,OKC,3,1,98000,30000,,,,,"Example row - fixer-upper"
+EXAMPLE 5 - 654 Mock Dr,Glenpool,74033,TULSA,4,2,175000,3000,,,,,"Example row - Tulsa metro"
