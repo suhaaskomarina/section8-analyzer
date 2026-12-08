@@ -3,9 +3,10 @@
 Ranks candidate houses by how well they'd perform as Section 8 rentals.
 
 ## Use it
-1. `pip install pandas` (if you don't have it)
+1. `pip install pandas jinja2 requests pytest` (if you don't have them)
 2. Replace the EXAMPLE rows in `candidates.csv` with real listings from Zillow/Redfin
    - `area`: `OKC` (Oklahoma, Cleveland, Canadian, Logan, McClain counties) or `TULSA`
+   - `zip`: used for ZIP-level rents if HUD sets them by ZIP for that metro (see below)
    - `rehab_estimate`: your best guess at repairs (fixer-uppers)
    - `fmr_override`: only if the house is outside both metros - type that area's FMR
    - `market_rent`: what similar non-voucher houses nearby rent for (Zillow/Rentometer comps).
@@ -14,16 +15,33 @@ Ranks candidate houses by how well they'd perform as Section 8 rentals.
      Blank = use the defaults in `ASSUMPTIONS`.
    - `months_to_rent`: months you pay the bills before the first rent check (rehab time + PHA
      inspection/lease-up). Blank = `ASSUMPTIONS["months_to_rent"]` (1). Shows up as `startup_cost`.
+   - `heat`: `gas` or `elec` (blank = gas). Picks which utility allowance applies.
+   - `landlord_pays_utilities`: `yes` if you'll pay the utility bills. You then get the full
+     payment standard as rent, but the allowance amount is counted as your utility expense.
+   - Houses with 5+ bedrooms get HUD's rule: the 4BR rent plus 15% per extra bedroom.
 3. `python section8_analyzer.py` (all-cash) or `python section8_analyzer.py --loan`
-4. Send `ranked_deals.csv` to family
+4. Send `ranked_deals.html` (color-coded, opens in any browser) or `ranked_deals.csv` to family
+
+## Keep HUD rents current (every October)
+1. Get a free token: sign up at https://www.huduser.gov/hudapi/public/register, choose the
+   Fair Market Rents dataset, then "Create New Token".
+2. In PowerShell: `$env:HUD_TOKEN = "your-token"` then `python section8_analyzer.py --fetch-fmr`
+3. This saves `fmr_cache.json`, which replaces the hardcoded FMR table from then on. If HUD
+   sets OKC or Tulsa rents by ZIP code (Small Area FMRs), each house's `zip` is used automatically.
 
 ## Before trusting the numbers
 Edit `ASSUMPTIONS` at the top of the script:
-- **Utility allowance** and **payment standard** - get the real schedule from the housing authority (OKC Housing Authority, Norman HA, etc.). This changes rent the most.
+- **Utility allowance** and **payment standard** - the gas/electric numbers are placeholders. Get the
+  real schedule from the housing authority (OKC Housing Authority, Norman HA, etc.). This changes rent the most.
 - **Insurance** - get one real quote; Oklahoma premiums vary a lot.
 - **Property tax** - check the county assessor for a specific house.
+
+After editing, run `python -m pytest` to check the math still works.
 
 ## Reading the results
 - **cap_rate_%** - yearly profit / total cost. All-cash, this is your return. 8%+ is good.
 - **rent_to_cost_%** - the "1% rule" quick screen. 1%+ is a strong sign.
 - **grade** - A (10%+), B (8%+), C (6%+), Pass.
+- **max_price_for_C** - the highest price at which the house still grades C. Use it to decide what to offer.
+- **coc_if_rent_-10%** - cash-on-cash return if rent comes in 10% lower than expected.
+- **coc_if_rate_+1%** (`--loan` only) - cash-on-cash return if the interest rate is 1 point higher.

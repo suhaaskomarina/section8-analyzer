@@ -9,20 +9,29 @@ Run it:
     python section8_analyzer.py                      # uses candidates.csv
     python section8_analyzer.py my_houses.csv        # use a different file
     python section8_analyzer.py --loan               # model a mortgage instead of all-cash
+    python section8_analyzer.py --fetch-fmr          # download current HUD rents first
+                                                     # (needs HUD_TOKEN, see README)
 
 Output:
     - a ranked table printed in the terminal
-    - ranked_deals.csv (open it in Excel / Google Sheets to share)
+    - ranked_deals.csv  (every column; open in Excel / Google Sheets)
+    - ranked_deals.html (color-coded by grade; open in a browser or email it to family)
 
 Java-to-Python notes are marked with  # [java]  so you can see what's different.
 """
 
+import json
+import os
 import sys
+from pathlib import Path
+
 import pandas as pd  # [java] like importing a library; `as pd` is just a short alias
 
 # ---------------------------------------------------------------------------
 # 1. HUD Fair Market Rents (FY2026, effective Oct 1 2025 - Sep 30 2026)
-#    Source: HUD USER FY2026 FMRs. Update these every October from
+#    Source: HUD USER FY2026 FMRs. Run with --fetch-fmr every October to
+#    refresh them automatically (saved in fmr_cache.json, which overrides
+#    this table), or update by hand from
 #    https://www.huduser.gov/portal/datasets/fmr.html
 #    OKC metro area includes Oklahoma, Cleveland (Norman), Canadian (Mustang,
 #    Yukon), Logan, and McClain counties. Edmond, Moore, Midwest City, Bethany
@@ -32,6 +41,14 @@ FMR = {  # [java] a dict is like HashMap<String, HashMap<Integer, Integer>>
     "OKC":   {0: 939, 1: 1017, 2: 1244, 3: 1675, 4: 1857},
     "TULSA": {0: 933, 1: 987,  2: 1217, 3: 1602, 4: 1858},
 }
+
+# ZIP-level "Small Area FMRs": filled from fmr_cache.json by --fetch-fmr, only
+# if HUD sets that metro's rents by ZIP. {"OKC": {"73110": [0BR, 1BR, ..., 4BR]}}
+ZIP_FMR = {}
+
+HUD_METRO_CODES = {"OKC": "METRO36420M36420", "TULSA": "METRO46140M46140"}
+FMR_CACHE = Path(__file__).with_name("fmr_cache.json")
+HUD_BEDROOM_KEYS = ["Efficiency", "One-Bedroom", "Two-Bedroom", "Three-Bedroom", "Four-Bedroom"]
 
 # ---------------------------------------------------------------------------
 # 2. Assumptions - CHANGE THESE to match reality. Each one is a guess until
@@ -43,9 +60,13 @@ ASSUMPTIONS = {
     "payment_standard_pct": 1.00,
 
     # Utility allowance: FMR covers rent + tenant-paid utilities, so the rent
-    # YOU get = payment standard - utility allowance. These are placeholders;
-    # get the real schedule from the housing authority that runs the voucher.
-    "utility_allowance": {0: 150, 1: 175, 2: 210, 3: 260, 4: 300},
+    # YOU get = payment standard - utility allowance. Electric heat usually gets
+    # a bigger allowance than gas. These are PLACEHOLDERS; get the real schedule
+    # (single-family detached) from the housing authority that runs the voucher.
+    "utility_allowance": {
+        "gas":  {0: 150, 1: 175, 2: 210, 3: 260, 4: 300},
+        "elec": {0: 180, 1: 210, 2: 255, 3: 315, 4: 365},
+    },
 
     "property_tax_rate": 0.012,   # % of purchase price per year (OK is ~1.0-1.4%)
     "insurance_per_year": 3000,   # Oklahoma has high hail/wind premiums - get a quote
@@ -77,31 +98,74 @@ def monthly_mortgage_payment(principal, annual_rate, years):
     return principal * r * (1 + r) ** n / ((1 + r) ** n - 1)  # [java] ** is Math.pow
 
 
+def fetch_fmr(token):
+    """Download this year's FMRs (and ZIP-level ones if HUD uses them) into fmr_cache.json."""
+    import requests  # only needed here, so plain runs don't require it
+    cache = {}
+    for area, code in HUD_METRO_CODES.items():
+        r = requests.get(f"https://www.huduser.gov/hudapi/public/fmr/data/{code}",
+                         headers={"Authorization": f"Bearer {token}"}, timeout=30)
+        r.raise_for_status()
+        data = r.json()["data"]
+        basic = data["basicdata"]
+        # Metro-wide areas return one object; Small Area FMR metros return a list of ZIPs
+        rows = basic if isinstance(basic, list) else [dict(basic, zip_code="MSA level")]
+        tables = {row["zip_code"]: [round(float(row[k])) for k in HUD_BEDROOM_KEYS] for row in rows}
+        cache[area] = {"year": data.get("year") or basic.get("year"),
+                       "metro": tables.pop("MSA level"), "zips": tables}
+        print(f"  {area}: FY{cache[area]['year']} FMRs, {len(tables)} ZIP-level tables")
+    FMR_CACHE.write_text(json.dumps(cache, indent=1))
+    print(f"Saved {FMR_CACHE.name}\n")
+
+
+def load_fmr_cache():
+    """If fmr_cache.json exists, its HUD numbers replace the FMR table above."""
+    if not FMR_CACHE.exists():
+        return
+    for area, c in json.loads(FMR_CACHE.read_text()).items():
+        FMR[area] = dict(enumerate(c["metro"]))
+        ZIP_FMR[area] = c["zips"]
+
+
 def section8_rent(row, a):
-    """Monthly rent the landlord receives from a voucher tenant."""
-    beds = min(int(row["beds"]), 4)  # FMR table tops out at 4BR here
+    """Returns (monthly rent the landlord receives, monthly utilities the landlord pays)."""
+    beds = int(row["beds"])
+    b = min(beds, 4)  # FMR and utility tables top out at 4BR
     # If you typed your own number in the fmr_override column, use that
-    if pd.notna(row.get("fmr_override")) and row.get("fmr_override") != "":
+    if row.get("fmr_override") not in (None, ""):
         fmr = float(row["fmr_override"])
     else:
         area = str(row["area"]).upper()
         if area not in FMR:
             raise ValueError(f"Unknown area '{area}' for {row['address']}. "
                              f"Use OKC or TULSA, or fill in fmr_override.")
-        fmr = FMR[area][beds]
+        table = ZIP_FMR.get(area, {}).get(str(row.get("zip", "")), FMR[area])
+        fmr = table[b] * (1 + 0.15 * max(beds - 4, 0))  # HUD: +15% of the 4BR FMR per bedroom past 4
+
+    heat = (row.get("heat") or "gas").lower()
+    if heat not in a["utility_allowance"]:
+        raise ValueError(f"heat must be gas or elec for {row['address']}, got '{heat}'")
+    allowance = a["utility_allowance"][heat][b]
+
     payment_standard = fmr * a["payment_standard_pct"]
-    rent = payment_standard - a["utility_allowance"][beds]
+    if str(row.get("landlord_pays_utilities", "")).lower() in ("yes", "y", "true", "1"):
+        # PHA pays the full standard to you, but you pay the bills (~ the allowance)
+        rent, utilities = payment_standard, allowance
+    else:
+        rent, utilities = payment_standard - allowance, 0
     # PHA "rent reasonableness": it won't approve more than similar unassisted houses rent for
     if row.get("market_rent") not in (None, ""):
         rent = min(rent, float(row["market_rent"]))
-    return rent
+    return rent, utilities
 
 
-def analyze(row, a, use_loan=False):
-    """Run the numbers on one house. Returns a dict of results."""
+def analyze(row, a, use_loan=False, rent_factor=1.0):
+    """Run the numbers on one house. Returns a dict of results.
+    rent_factor scales the rent for what-if checks (0.9 = rent comes in 10% low)."""
     price = float(row["list_price"])
     rehab = float(row.get("rehab_estimate") or 0)
-    rent = section8_rent(row, a)
+    rent, utilities_monthly = section8_rent(row, a)
+    rent *= rent_factor
 
     # --- yearly operating expenses ---
     # Per-house yearly $ from the county assessor / a real quote beats the defaults
@@ -113,7 +177,8 @@ def analyze(row, a, use_loan=False):
     capex = yearly_rent * a["capex_pct"]
     management = yearly_rent * a["management_pct"]
     hoa = float(row.get("hoa_monthly") or 0) * 12
-    expenses = taxes + insurance + vacancy + maintenance + capex + management + hoa
+    utilities = utilities_monthly * 12
+    expenses = taxes + insurance + vacancy + maintenance + capex + management + hoa + utilities
 
     noi = yearly_rent - expenses          # Net Operating Income (before any loan)
 
@@ -127,7 +192,7 @@ def analyze(row, a, use_loan=False):
 
     # --- startup: bills paid while the house earns nothing (rehab + lease-up) ---
     months_to_rent = float(row.get("months_to_rent") or a["months_to_rent"])
-    startup_cost = months_to_rent * (taxes + insurance + hoa + debt_service) / 12
+    startup_cost = months_to_rent * (taxes + insurance + hoa + utilities + debt_service) / 12
     all_in_cost = price * (1 + a["closing_cost_pct"]) + rehab + startup_cost
     cash_invested = all_in_cost - loan
 
@@ -162,6 +227,46 @@ def grade(cap_rate):
     return "Pass"
 
 
+def max_price_for_c(row, a):
+    """Highest list price at which the house still grades C or better (what to offer).
+    Cap rate falls as price rises, so a binary search finds the cutoff."""
+    lo, hi = 0.0, float(row["list_price"]) * 3
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        ok = grade(analyze({**row, "list_price": mid}, a)["cap_rate_%"]) != "Pass"
+        lo, hi = (mid, hi) if ok else (lo, mid)
+    return round(lo, -3) if lo > 0 else None  # None = no price works
+
+
+def what_ifs(row, a, use_loan):
+    """Stress tests: how the deal holds up if things go worse than planned."""
+    out = {
+        "coc_if_rent_-10%": analyze(row, a, use_loan, rent_factor=0.9)["cash_on_cash_%"],
+        "max_price_for_C": max_price_for_c(row, a),
+    }
+    if use_loan:
+        worse_rate = {**a, "interest_rate": a["interest_rate"] + 0.01}  # [java] copy of the map with one key changed
+        out["coc_if_rate_+1%"] = analyze(row, worse_rate, True)["cash_on_cash_%"]
+    return out
+
+
+GRADE_COLORS = {"A": "#c6efce", "B": "#e2f0d9", "C": "#fff2cc", "Pass": "#f4cccc"}
+
+
+def save_html(df, columns, title, path="ranked_deals.html"):
+    """Color-coded table family can open in any browser."""
+    table = (df[columns].style
+             .apply(lambda r: [f"background-color: {GRADE_COLORS[r['grade']]}"] * len(r), axis=1)
+             .format(precision=2, na_rep="")
+             .to_html())
+    Path(path).write_text(
+        f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>{title}</title>"
+        "<style>body{font-family:sans-serif;margin:2em} td,th{padding:4px 10px}</style></head>"
+        f"<body><h2>{title}</h2>{table}<p>Green = good deal, yellow = OK, red = pass. "
+        "Rent assumes the house passes HUD inspection and the housing authority approves the rent.</p>"
+        "</body></html>", encoding="utf-8")
+
+
 # ---------------------------------------------------------------------------
 # 4. Main program
 # ---------------------------------------------------------------------------
@@ -170,8 +275,17 @@ def main():
     use_loan = "--loan" in sys.argv
     csv_path = args[0] if args else "candidates.csv"
 
+    if "--fetch-fmr" in sys.argv:
+        token = os.environ.get("HUD_TOKEN")
+        if not token:
+            sys.exit("Set HUD_TOKEN first (free token from huduser.gov, see README).")
+        print("Downloading HUD Fair Market Rents...")
+        fetch_fmr(token)
+    load_fmr_cache()
+
     houses = pd.read_csv(csv_path, dtype=str).fillna("")  # [java] one line replaces a whole BufferedReader loop
-    results = [analyze(row, ASSUMPTIONS, use_loan) for _, row in houses.iterrows()]
+    results = [{**analyze(row, ASSUMPTIONS, use_loan), **what_ifs(row, ASSUMPTIONS, use_loan)}
+               for _, row in houses.iterrows()]
     # [java] ^ a "list comprehension": a for-loop that builds a list in one line
 
     df = pd.DataFrame(results)
@@ -180,13 +294,16 @@ def main():
     df.index += 1  # rank starts at 1
 
     mode = "LOAN" if use_loan else "ALL-CASH"
-    print(f"\nSection 8 Deal Ranking ({mode}) - {len(df)} houses\n")
-    show = ["address", "city", "beds", "all_in_cost", "monthly_rent",
-            "monthly_cash_flow", "cap_rate_%", "cash_on_cash_%", "rent_to_cost_%", "grade"]
+    title = f"Section 8 Deal Ranking ({mode}) - {len(df)} houses"
+    print(f"\n{title}\n")
+    show = ["address", "city", "beds", "all_in_cost", "monthly_rent", "monthly_cash_flow",
+            "cap_rate_%", "cash_on_cash_%", "rent_to_cost_%", "max_price_for_C", "grade"]
     print(df[show].to_string())
 
     df.to_csv("ranked_deals.csv", index_label="rank")
-    print("\nSaved full results to ranked_deals.csv")
+    stress = ["coc_if_rent_-10%"] + (["coc_if_rate_+1%"] if use_loan else [])
+    save_html(df, show[:-1] + stress + ["grade"], title)
+    print("\nSaved full results to ranked_deals.csv and ranked_deals.html")
     print("Reminder: rent assumes the house passes HUD inspection (HQS/NSPIRE) and "
           "the PHA approves it as reasonable rent.\n")
 
