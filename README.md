@@ -10,6 +10,10 @@ Ranks candidate houses by how well they'd perform as Section 8 rentals.
    - `fmr_override`: only if the house is outside both metros - type that area's FMR
    - `market_rent`: what similar non-voucher houses nearby rent for (Zillow/Rentometer comps).
      The housing authority won't approve more than this, so rent is capped at it. Leave blank to skip.
+   - `tax_override`, `insurance_override`: yearly $ for this house (county assessor / a real quote).
+     Blank = use the defaults in `ASSUMPTIONS`.
+   - `months_to_rent`: months you pay the bills before the first rent check (rehab time + PHA
+     inspection/lease-up). Blank = `ASSUMPTIONS["months_to_rent"]` (1). Shows up as `startup_cost`.
 3. `python section8_analyzer.py` (all-cash) or `python section8_analyzer.py --loan`
 4. Send `ranked_deals.csv` to family
 

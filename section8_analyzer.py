@@ -54,6 +54,9 @@ ASSUMPTIONS = {
     "capex_pct": 0.05,            # % of rent saved for big items (roof, HVAC)
     "management_pct": 0.00,       # 0 if family self-manages, ~0.08-0.10 for a manager
     "closing_cost_pct": 0.02,     # % of price paid at closing (cash buyers pay less)
+    # Months you pay taxes/insurance/HOA/loan before the first rent check
+    # (PHA inspection + lease paperwork). Per-house months_to_rent overrides it.
+    "months_to_rent": 1,
 
     # Only used with --loan
     "down_payment_pct": 0.25,
@@ -101,8 +104,9 @@ def analyze(row, a, use_loan=False):
     rent = section8_rent(row, a)
 
     # --- yearly operating expenses ---
-    taxes = price * a["property_tax_rate"]
-    insurance = a["insurance_per_year"]
+    # Per-house yearly $ from the county assessor / a real quote beats the defaults
+    taxes = float(row.get("tax_override") or price * a["property_tax_rate"])
+    insurance = float(row.get("insurance_override") or a["insurance_per_year"])
     yearly_rent = rent * 12
     vacancy = yearly_rent * a["vacancy_pct"]
     maintenance = yearly_rent * a["maintenance_pct"]
@@ -112,16 +116,20 @@ def analyze(row, a, use_loan=False):
     expenses = taxes + insurance + vacancy + maintenance + capex + management + hoa
 
     noi = yearly_rent - expenses          # Net Operating Income (before any loan)
-    all_in_cost = price * (1 + a["closing_cost_pct"]) + rehab
 
     # --- financing ---
     if use_loan:
         loan = price * (1 - a["down_payment_pct"])
         debt_service = monthly_mortgage_payment(loan, a["interest_rate"], a["loan_years"]) * 12
-        cash_invested = all_in_cost - loan
     else:
+        loan = 0
         debt_service = 0
-        cash_invested = all_in_cost
+
+    # --- startup: bills paid while the house earns nothing (rehab + lease-up) ---
+    months_to_rent = float(row.get("months_to_rent") or a["months_to_rent"])
+    startup_cost = months_to_rent * (taxes + insurance + hoa + debt_service) / 12
+    all_in_cost = price * (1 + a["closing_cost_pct"]) + rehab + startup_cost
+    cash_invested = all_in_cost - loan
 
     cash_flow = noi - debt_service
 
@@ -131,6 +139,7 @@ def analyze(row, a, use_loan=False):
         "beds": int(row["beds"]),
         "price": price,
         "rehab": rehab,
+        "startup_cost": round(startup_cost),
         "all_in_cost": round(all_in_cost),
         "monthly_rent": round(rent),
         "monthly_expenses": round(expenses / 12),
