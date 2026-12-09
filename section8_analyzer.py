@@ -11,6 +11,7 @@ Run it:
     python section8_analyzer.py --loan               # model a mortgage instead of all-cash
     python section8_analyzer.py --fetch-fmr          # download current HUD rents first
                                                      # (needs HUD_TOKEN, see README)
+    python section8_analyzer.py --web                # interactive page at http://localhost:8001
 
 Output:
     - a ranked table printed in the terminal
@@ -20,9 +21,13 @@ Output:
 Java-to-Python notes are marked with  # [java]  so you can see what's different.
 """
 
+import copy
+import http.server
 import json
 import os
+import shutil
 import sys
+import webbrowser
 from pathlib import Path
 
 import pandas as pd  # [java] like importing a library; `as pd` is just a short alias
@@ -268,7 +273,130 @@ def save_html(df, columns, title, path="ranked_deals.html"):
 
 
 # ---------------------------------------------------------------------------
-# 4. Main program
+# 4. Web app (--web): the page in web.html calls these over HTTP
+# ---------------------------------------------------------------------------
+WEB_PAGE = Path(__file__).with_name("web.html")
+
+
+def parse_assumptions(d):
+    """Assumptions sent by the page -> same shape as ASSUMPTIONS, every value a number.
+    Raises KeyError/ValueError/TypeError on anything missing or non-numeric."""
+    a = copy.deepcopy(ASSUMPTIONS)  # [java] deep copy so the page never changes the defaults
+    for key, value in a.items():
+        if key == "utility_allowance":
+            for heat, table in value.items():
+                for beds in table:
+                    table[beds] = float(d[key][heat][str(beds)])  # JSON keys are strings
+        else:
+            a[key] = float(d[key])
+    return a
+
+
+def clean_houses(houses):
+    """Houses sent by the page -> list of {column: text}. Raises ValueError if malformed."""
+    if not isinstance(houses, list) or len(houses) > 1000:
+        raise ValueError("houses must be a list of at most 1000 rows")
+    if not all(isinstance(h, dict) for h in houses):
+        raise ValueError("each house must be an object")
+    return [{str(k): "" if v is None else str(v) for k, v in h.items()} for h in houses]
+
+
+def analyze_all(houses, a, use_loan):
+    """Like the CLI, but a bad row becomes an error entry instead of stopping everything."""
+    out = []
+    for i, h in enumerate(houses):
+        try:
+            r = {**analyze(h, a, use_loan), **what_ifs(h, a, use_loan)}
+            r["grade"] = grade(r["cap_rate_%"])
+        except (ValueError, KeyError, ZeroDivisionError) as e:
+            r = {"address": h.get("address", ""), "error": str(e) or type(e).__name__}
+        out.append({**r, "row": i})
+    return out
+
+
+def save_houses(path, houses):
+    """Overwrite the CSV, keeping the previous version as <name>.bak."""
+    if not houses:
+        raise ValueError("nothing to save - add at least one house")
+    path = Path(path)
+    if path.exists():
+        shutil.copy(path, path.with_name(path.name + ".bak"))
+    columns = list(dict.fromkeys(k for h in houses for k in h))  # first-seen order, no duplicates
+    pd.DataFrame(houses, columns=columns).to_csv(path, index=False)
+
+
+class WebHandler(http.server.BaseHTTPRequestHandler):
+    csv_path = Path("candidates.csv")  # set by serve()
+
+    def allowed(self):
+        # Host check blocks DNS rebinding; Origin check stops other sites posting here (Save writes a file).
+        ok = {f"localhost:{self.server.server_port}", f"127.0.0.1:{self.server.server_port}"}
+        origin = self.headers.get("Origin")
+        if self.headers.get("Host") not in ok or (origin and origin.removeprefix("http://") not in ok):
+            self.send_error(403)
+            return False
+        return True
+
+    def send(self, code, body, ctype="application/json"):
+        if ctype == "application/json":
+            body = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if not self.allowed():
+            return
+        if self.path == "/":
+            self.send(200, WEB_PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/api/data":
+            houses = pd.read_csv(self.csv_path, dtype=str).fillna("")
+            self.send(200, {"houses": houses.to_dict("records"), "columns": list(houses.columns),
+                            "assumptions": ASSUMPTIONS, "file": self.csv_path.name})
+        else:
+            self.send_error(404)
+
+    def do_POST(self):
+        if not self.allowed():
+            return
+        size = int(self.headers.get("Content-Length", 0))
+        if size > 2_000_000:
+            return self.send(413, {"error": "request too large"})
+        try:
+            body = json.loads(self.rfile.read(size))
+            houses = clean_houses(body["houses"])
+            if self.path == "/api/analyze":
+                a = parse_assumptions(body["assumptions"])
+                self.send(200, analyze_all(houses, a, bool(body.get("use_loan"))))
+            elif self.path == "/api/save":
+                save_houses(self.csv_path, houses)
+                self.send(200, {"saved": len(houses), "file": self.csv_path.name})
+            else:
+                self.send_error(404)
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            self.send(400, {"error": f"bad request: {e}"})
+
+    def log_message(self, *args):
+        pass  # keep the terminal quiet
+
+
+def serve(csv_path, port=8001):
+    WebHandler.csv_path = Path(csv_path).resolve()
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), WebHandler)  # this machine only
+    url = f"http://localhost:{port}"
+    print(f"Section 8 deal board running at {url}  (Ctrl+C to stop)")
+    webbrowser.open(url)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+# ---------------------------------------------------------------------------
+# 5. Main program
 # ---------------------------------------------------------------------------
 def main():
     args = [x for x in sys.argv[1:] if not x.startswith("--")]
@@ -282,8 +410,10 @@ def main():
         print("Downloading HUD Fair Market Rents...")
         fetch_fmr(token)
     load_fmr_cache()
+    if "--web" in sys.argv:
+        return serve(csv_path)
 
-    houses = pd.read_csv(csv_path, dtype=str).fillna("")  # [java] one line replaces a whole BufferedReader loop
+    houses =pd.read_csv(csv_path, dtype=str).fillna("")  # [java] one line replaces a whole BufferedReader loop
     results = [{**analyze(row, ASSUMPTIONS, use_loan), **what_ifs(row, ASSUMPTIONS, use_loan)}
                for _, row in houses.iterrows()]
     # [java] ^ a "list comprehension": a for-loop that builds a list in one line

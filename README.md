@@ -2,6 +2,20 @@
 
 Ranks candidate houses by how well they'd perform as Section 8 rentals.
 
+## Easiest: the interactive deal board
+```
+python section8_analyzer.py --web
+```
+Your browser opens http://localhost:8001 (Ctrl+C in the terminal stops it). There you can:
+- see every house ranked on a chart, with its grade and how it holds up if rent comes in 10% lower
+- switch between **All cash** and **With a loan**
+- drag the sliders (interest rate, insurance, vacancy, ...) and watch every number update.
+  Slider changes are for trying things out and aren't saved; **Reset** puts them back.
+- click a house to edit it, or **Add a house**. **Save changes** writes `candidates.csv`
+  (the previous version is kept as `candidates.csv.bak`).
+
+It only runs on your computer; nobody else can open it. Use `--web my_houses.csv` for a different file.
+
 ## Use it
 1. `pip install pandas jinja2 requests pytest` (if you don't have them)
 2. Replace the EXAMPLE rows in `candidates.csv` with real listings from Zillow/Redfin

@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Section 8 Deal Board</title>
+<meta name="claude:search" content="An interactive board that ranks candidate rental houses by their Section 8 voucher return. Edit houses, change rent and loan assumptions with sliders, and watch the ranking chart, grades and stress tests update. Looks like a deep navy underwriting sheet with sky-blue bars and grade bands.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap">
+<style>
+/* VOICE work: a money tool family will read
+   IDEA an underwriting deal board pinned up while house hunting
+   PICTURE ranked return bars across grade bands, with a stress-test whisker per house
+   COLOUR deep sea ground, white ink, sky bars, signal pink for losses and Pass
+   TYPE Hanken Grotesk light for the finding, regular for everything else
+   LAYOUT laptop: finding + figures across the top, chart 2/3 with settings 1/3, table below; phone: stacked */
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0f2e50;--line:#24476f;--ink:#fff;--soft:#b7c8dc;--sky:#8fd3ff;--pink:#ff5c8a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1320px;margin:0 auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:1px solid var(--line);border-radius:8px;padding:9px 16px;cursor:pointer;min-height:44px}
+button:hover{border-color:var(--sky)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+button.primary{background:var(--sky);color:var(--bg);border-color:var(--sky);font-weight:600}
+button.primary:disabled{opacity:.35;cursor:default}
+button.danger{color:var(--pink);border-color:color-mix(in srgb,var(--pink) 50%,var(--bg))}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 32px;align-items:end}
+.kicker{color:var(--soft);margin:0 0 6px;font-weight:600}
+h1{font-weight:300;font-size:clamp(30px,4.4vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0;max-width:30ch}
+.sub{color:var(--soft);margin:10px 0 0;font-size:17px}
+.actions{max-width:460px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.status{color:var(--soft);font-size:14px;width:100%;text-align:right}
+.status.warn{color:var(--pink)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:24px}
+.kpi{background:var(--bg);padding:14px 18px}
+.kpi b{display:block;font-size:clamp(24px,3vw,32px);font-weight:400;letter-spacing:-.01em;white-space:nowrap}
+.kpi span{color:var(--soft);font-size:14px}
+.main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px;align-items:stretch}
+#settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+h2{font-size:20px;font-weight:600;margin:0 0 4px;letter-spacing:-.01em}
+.note{color:var(--soft);font-size:14px;margin:0 0 16px}
+.crow{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 6.5em;gap:12px;align-items:center;padding:6px 0}
+.clabel{border:0;padding:4px 0;text-align:left;min-height:0;line-height:1.3;border-radius:4px}
+.clabel small{display:block;color:var(--soft);font-size:13px}
+.track{position:relative;height:30px}
+.zone{position:absolute;top:-6px;bottom:-6px}
+.zero{position:absolute;top:-6px;bottom:-6px;border-left:1px solid var(--soft)}
+.bar{position:absolute;top:6px;height:18px;border-radius:3px;background:var(--sky);transition:left .3s,width .3s}
+.bar.neg{background:var(--pink)}
+.whisk{position:absolute;top:14px;height:2px;background:var(--ink);opacity:.7;transition:left .3s,width .3s}
+.dot{position:absolute;top:9px;width:12px;height:12px;margin-left:-6px;border:2px solid var(--ink);border-radius:50%;background:var(--bg);transition:left .3s}
+.dot.rate{border-radius:2px}
+.cval{text-align:right;font-weight:600;white-space:nowrap}
+.cval small{display:block;color:var(--soft);font-weight:400;font-size:13px}
+.axis{position:relative;height:40px;margin-left:calc(13em + 12px);margin-right:calc(6.5em + 12px)}
+.axis span{position:absolute;top:6px;transform:translateX(-50%);font-size:13px;color:var(--soft);white-space:nowrap}
+.axis .zl{top:22px;font-weight:600;color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--soft);font-size:13px;margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:6px;border-radius:2px;background:var(--sky)}
+.legend i.o{border:2px solid var(--ink);border-radius:50%;background:none}
+.legend i.s{border:2px solid var(--ink);background:none}
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;margin-bottom:12px}
+.set label{font-size:15px}
+.set output{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.set input{grid-column:1/-1;width:100%;accent-color:var(--sky);height:28px}
+.set.off{opacity:.4}
+.sethead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sethead button{min-height:36px;padding:4px 12px;font-size:14px}
+details{margin-top:8px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600;font-size:15px;min-height:32px}
+.ua{display:grid;grid-template-columns:auto repeat(5,minmax(0,1fr));gap:6px;align-items:center;font-size:13px;margin-top:8px}
+.ua input{width:100%;padding:6px 4px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font-size:14px;text-align:right}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-weight:600;text-align:right;color:var(--soft);font-size:13px;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
+td:nth-child(2){white-space:normal;min-width:12em}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--panel)}
+td.err{color:var(--pink);white-space:normal;text-align:left}
+.neg{color:var(--pink)}
+.g{display:inline-block;min-width:3.2em;text-align:center;padding:2px 8px;border-radius:99px;font-weight:600;font-size:13px}
+.g-A,.g-B{background:var(--sky);color:var(--bg)}
+.g-C{border:1px solid var(--ink)}
+.g-Pass{background:color-mix(in srgb,var(--pink) 25%,var(--bg));color:var(--pink)}
+a{color:var(--sky)}
+.tablehead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:0;width:min(720px,calc(100vw - 32px));max-height:calc(100dvh - 32px)}
+dialog::backdrop{background:rgba(3,12,24,.7)}
+dialog form{padding:24px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;margin:16px 0 20px}
+.field label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.field small{display:block;color:var(--soft);font-size:13px;margin-top:3px}
+.field input,.field select,.field textarea{width:100%;padding:9px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-size:16px}
+.field.wide{grid-column:1/-1}
+.dlgbar{display:flex;flex-wrap:wrap;gap:8px}
+.dlgbar .grow{flex:1}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 32px)}
+.toast.on{opacity:1}
+.empty{color:var(--soft);padding:24px 0}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.top{grid-template-columns:minmax(0,1fr)}.actions,.status{justify-content:flex-start;text-align:left}}
+@media(max-width:600px){
+#settings{grid-template-columns:minmax(0,1fr)}
+.crow{grid-template-columns:minmax(0,1fr) 5.5em}.crow .track{grid-column:1/-1;grid-row:2}
+.axis{margin-left:0;margin-right:0}
+.fields{grid-template-columns:minmax(0,1fr)}
+table{font-size:14px}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}
+.stack td::before{content:attr(data-l);color:var(--soft);text-align:left}
+td:nth-child(2){min-width:0}
+}
+@media(prefers-reduced-motion:reduce){.bar,.whisk,.dot{transition:none}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div>
+    <p class="kicker">Section 8 deal board</p>
+    <h1 id="finding">Loading your houses…</h1>
+    <p class="sub" id="sub"></p>
+  </div>
+  <div class="actions">
+    <div class="seg" role="group" aria-label="Financing">
+      <button id="m-cash" aria-pressed="true">All cash</button>
+      <button id="m-loan" aria-pressed="false">With a loan</button>
+    </div>
+    <button id="revert">Revert</button>
+    <button id="save" class="primary" disabled>Save changes</button>
+    <div class="status" id="status" aria-live="polite"></div>
+  </div>
+</header>
+
+<div class="band" style="padding-top:0">
+  <div class="kpis" id="kpis"></div>
+</div>
+
+<main class="band main" style="padding-top:0">
+  <section class="panel" aria-labelledby="ch">
+    <h2 id="ch">Yearly return on the cash you put in</h2>
+    <p class="note" id="chnote"></p>
+    <div id="chart"></div>
+    <div class="axis" id="axis"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+  <aside class="panel" aria-labelledby="sh">
+    <div class="sethead"><h2 id="sh">Assumptions</h2><button id="reset">Reset</button></div>
+    <p class="note">Move a slider and every number updates. These apply to all houses and aren't saved.</p>
+    <div id="settings"></div>
+    <details><summary>Utility allowances ($/month)</summary>
+      <p class="note" style="margin:6px 0 0">Placeholders. Copy the real schedule from the housing authority.</p>
+      <div class="ua" id="ua"></div>
+    </details>
+  </aside>
+</main>
+
+<section class="band" style="padding-top:0" aria-labelledby="th">
+  <div class="tablehead">
+    <div><h2 id="th">All houses, ranked</h2><p class="note" style="margin:0">Click a house to edit it.</p></div>
+    <button id="add" class="primary">Add a house</button>
+  </div>
+  <div class="scroll"><table class="stack"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+</section>
+
+<dialog id="ed" aria-labelledby="edt">
+  <form id="edf" method="dialog">
+    <h2 id="edt">Edit house</h2>
+    <div class="fields" id="fields"></div>
+    <div class="dlgbar">
+      <button type="button" class="danger" id="del">Delete</button>
+      <span class="grow"></span>
+      <button type="button" id="cancel">Cancel</button>
+      <button type="submit" class="primary">Apply</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const num = v => typeof v === "number" && isFinite(v);
+const money = v => num(v) ? (v < 0 ? "−$" : "$") + Math.abs(Math.round(v)).toLocaleString() : "–";
+const k = v => num(v) ? "$" + Math.round(v / 1000) + "k" : "none";
+const pct = v => num(v) ? (v < 0 ? "−" : "") + Math.abs(v).toFixed(1) + "%" : "–";
+const S = {houses: [], columns: [], base: null, a: null, loan: false, dirty: false, results: [], file: "", seq: 0};
+
+// [key, label, unit, scale, min, max, step, loan only]
+const SETTINGS = [
+  ["payment_standard_pct", "Payment standard", "% of FMR", 100, 80, 120, 1],
+  ["interest_rate", "Interest rate", "%", 100, 3, 12, 0.125, true],
+  ["down_payment_pct", "Down payment", "%", 100, 3.5, 100, 0.5, true],
+  ["loan_years", "Loan term", "years", 1, 10, 40, 5, true],
+  ["insurance_per_year", "Insurance", "$/year", 1, 500, 8000, 100],
+  ["property_tax_rate", "Property tax", "% of price", 100, 0.5, 2.5, 0.05],
+  ["vacancy_pct", "Vacancy", "% of rent", 100, 0, 20, 1],
+  ["maintenance_pct", "Repairs", "% of rent", 100, 0, 20, 1],
+  ["capex_pct", "Big-item reserve", "% of rent", 100, 0, 20, 1],
+  ["management_pct", "Property manager", "% of rent", 100, 0, 15, 1],
+  ["closing_cost_pct", "Closing costs", "% of price", 100, 0, 6, 0.5],
+  ["months_to_rent", "Months before rent", "months", 1, 0, 12, 1],
+];
+// Labels and hints for the house editor; unknown CSV columns still get a plain text box
+const FIELDS = {
+  address: ["Address", "", "wide"], city: ["City"], zip: ["ZIP", "Used for ZIP-level rents if HUD has them"],
+  area: ["Metro", "", "", ["OKC", "TULSA"]], beds: ["Bedrooms"], baths: ["Bathrooms"],
+  list_price: ["List price ($)"], rehab_estimate: ["Repair estimate ($)"], hoa_monthly: ["HOA ($/month)"],
+  market_rent: ["Market rent ($/month)", "What similar non-voucher houses rent for. Caps the rent."],
+  fmr_override: ["FMR override ($/month)", "Only for houses outside OKC and Tulsa"],
+  tax_override: ["Property tax ($/year)", "Blank uses the % setting"],
+  insurance_override: ["Insurance ($/year)", "Blank uses the setting"],
+  months_to_rent: ["Months before rent", "Repair time plus inspection. Blank uses the setting"],
+  heat: ["Heat", "Picks the utility allowance", "", ["", "gas", "elec"]],
+  landlord_pays_utilities: ["You pay utilities?", "", "", ["", "yes"]],
+  listing_url: ["Listing link", "", "wide"], notes: ["Notes", "", "wide"],
+};
+const dec = step => (String(step).split(".")[1] || "").length;
+
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 3500); }
+function setStatus() {
+  const s = $("#status");
+  s.textContent = S.dirty ? `Unsaved changes to ${S.file}` : `Matches ${S.file}`;
+  s.className = "status" + (S.dirty ? " warn" : "");
+  $("#save").disabled = !S.dirty;
+}
+function markDirty() { S.dirty = true; setStatus(); run(); }
+
+async function load() {
+  const r = await fetch("/api/data");
+  if (!r.ok) { $("#finding").textContent = "Couldn't read the houses file. Check the terminal."; return; }
+  const d = await r.json();
+  Object.assign(S, {houses: d.houses, columns: d.columns, file: d.file, dirty: false});
+  S.base = JSON.stringify(d.assumptions);
+  S.a = JSON.parse(S.base);
+  renderSettings(); setStatus(); run();
+}
+
+async function run() {
+  const seq = ++S.seq;
+  const r = await fetch("/api/analyze", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({houses: S.houses, assumptions: S.a, use_loan: S.loan})});
+  const d = await r.json();
+  if (seq !== S.seq) return;  // a newer run already started
+  if (!r.ok) { toast(d.error || "Something went wrong"); return; }
+  S.results = d; render();
+}
+let timer;
+const schedule = () => { clearTimeout(timer); timer = setTimeout(run, 150); };
+
+function renderSettings() {
+  $("#settings").innerHTML = SETTINGS.map(([key, label, unit, scale, min, max, step, loanOnly]) => `
+    <div class="set${loanOnly && !S.loan ? " off" : ""}">
+      <label for="s-${key}">${label}</label><output id="o-${key}"></output>
+      <input type="range" id="s-${key}" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${S.a[key] * scale}" aria-describedby="o-${key}">
+    </div>`).join("");
+  SETTINGS.forEach(s => showSetting(s));
+  const beds = [0, 1, 2, 3, 4];
+  $("#ua").innerHTML = "<span></span>" + beds.map(b => `<span style="text-align:right">${b ? b + " bd" : "Studio"}</span>`).join("") +
+    ["gas", "elec"].map(h => `<span>${h === "gas" ? "Gas heat" : "Electric"}</span>` + beds.map(b =>
+      `<input type="number" id="ua-${h}-${b}" data-h="${h}" data-b="${b}" value="${S.a.utility_allowance[h][b]}" aria-label="${h} heat, ${b} bedroom allowance">`).join("")).join("");
+}
+function showSetting([key, label, unit, scale, min, max, step]) {
+  const v = S.a[key] * scale;
+  $("#o-" + key).textContent = unit.startsWith("$") ? money(v) + unit.slice(1) : `${v.toFixed(dec(step))} ${v === 1 ? unit.replace(/s$/, "") : unit}`;
+}
+$("#settings").addEventListener("input", e => {
+  const s = SETTINGS.find(x => x[0] === e.target.dataset.k);
+  if (!s) return;
+  S.a[s[0]] = +e.target.value / s[3]; showSetting(s); schedule();
+});
+$("#ua").addEventListener("input", e => {
+  const {h, b} = e.target.dataset;
+  if (e.target.value === "" || isNaN(+e.target.value)) return;
+  S.a.utility_allowance[h][b] = +e.target.value; schedule();
+});
+$("#reset").onclick = () => { S.a = JSON.parse(S.base); renderSettings(); run(); };
+
+function setMode(loan) {
+  S.loan = loan;
+  $("#m-cash").setAttribute("aria-pressed", !loan); $("#m-loan").setAttribute("aria-pressed", loan);
+  renderSettings(); run();
+}
+$("#m-cash").onclick = () => setMode(false);
+$("#m-loan").onclick = () => setMode(true);
+
+function render() {
+  const ok = S.results.filter(r => !r.error).sort((a, b) => b["cash_on_cash_%"] - a["cash_on_cash_%"]);
+  const bad = S.results.filter(r => r.error);
+  const mode = S.loan ? "with a loan" : "paying all cash";
+  if (!ok.length) {
+    $("#finding").textContent = S.houses.length ? "Fix the houses marked in red to see a ranking" : "Add a house to get started";
+    $("#sub").textContent = ""; $("#kpis").innerHTML = ""; $("#chart").innerHTML = `<p class="empty">No houses to chart yet.</p>`;
+    $("#axis").innerHTML = ""; $("#legend").innerHTML = "";
+  } else {
+    const best = ok[0], good = ok.filter(r => r.grade !== "Pass");
+    $("#finding").textContent = `${best.address} leads, returning ${pct(best["cash_on_cash_%"])} a year`;
+    $("#sub").textContent = `${good.length} of ${ok.length} houses grade C or better ${mode}.` + (bad.length ? ` ${bad.length} need fixing.` : "");
+    const flow = Math.max(...ok.map(r => r.monthly_cash_flow));
+    $("#kpis").innerHTML = [
+      [`${good.length} of ${ok.length}`, "Grade C or better (6%+ cap rate)"],
+      [money(flow) + "/mo", "Best monthly cash flow"],
+      [money(best.all_in_cost), "All-in cost of the top pick"],
+      [k(best.max_price_for_C), `Most to pay for the top pick and keep a C (listed ${k(best.price)})`],
+    ].map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+    chart(ok);
+  }
+  table(ok, bad);
+}
+
+function chart(ok) {
+  const vals = ok.flatMap(r => [r["cash_on_cash_%"], r["coc_if_rent_-10%"], r["coc_if_rate_+1%"]]).filter(num);
+  const tick = (Math.max(...vals, S.loan ? 2 : 12) - Math.min(0, ...vals)) > 16 ? 5 : 2;
+  const lo = Math.floor(Math.min(0, ...vals) / tick) * tick, hi = Math.ceil(Math.max(...vals, S.loan ? 2 : 12) / tick) * tick;
+  const x = v => ((Math.min(Math.max(v, lo), hi) - lo) / (hi - lo) * 100).toFixed(2) + "%";
+  // Grade bands only make sense all-cash, where cash-on-cash equals the cap rate
+  const zones = S.loan ? "" : [[lo, 6, "color-mix(in srgb,var(--pink) 12%,transparent)"], [6, 8, "rgba(143,211,255,.08)"],
+    [8, 10, "rgba(143,211,255,.15)"], [10, hi, "rgba(143,211,255,.24)"]]
+    .filter(([a, b]) => b > a && a < hi).map(([a, b, c]) => `<div class="zone" style="left:${x(a)};width:calc(${x(b)} - ${x(a)});background:${c}"></div>`).join("");
+  $("#chart").innerHTML = ok.map(r => {
+    const v = r["cash_on_cash_%"], s = r["coc_if_rent_-10%"], q = r["coc_if_rate_+1%"];
+    const left = x(Math.min(0, v)), w = `calc(${x(Math.max(0, v))} - ${x(Math.min(0, v))})`;
+    const wl = x(Math.min(v, s, num(q) ? q : v)), ww = `calc(${x(v)} - ${wl})`;
+    return `<div class="crow">
+      <button class="clabel" data-row="${r.row}">${esc(r.address)}<small>${esc(r.city)}, ${r.beds} bd, ${k(r.price)}</small></button>
+      <div class="track">${zones}<div class="zero" style="left:${x(0)}"></div>
+        <div class="bar${v < 0 ? " neg" : ""}" style="left:${left};width:${w}"></div>
+        <div class="whisk" style="left:${wl};width:${ww}"></div>
+        <div class="dot" style="left:${x(s)}" title="Rent 10% lower: ${pct(s)}"></div>
+        ${num(q) ? `<div class="dot rate" style="left:${x(q)}" title="Rate 1 point higher: ${pct(q)}"></div>` : ""}
+      </div>
+      <div class="cval${v < 0 ? " neg" : ""}">${pct(v)}<small>${money(r.monthly_cash_flow)}/mo</small></div>
+    </div>`;
+  }).join("");
+  const ticks = [];
+  for (let t = lo; t <= hi; t += tick) ticks.push(`<span style="left:${x(t)}">${t}%</span>`);
+  const labels = S.loan ? "" : [[lo, 6, "Pass"], [6, 8, "C"], [8, 10, "B"], [10, hi, "A"]].filter(([a, b]) => b - a >= 1.5 && a < hi)
+    .map(([a, b, g]) => `<span class="zl" style="left:${x((a + Math.min(b, hi)) / 2)}">${g}</span>`).join("");
+  $("#axis").innerHTML = ticks.join("") + labels;
+  $("#chnote").textContent = S.loan
+    ? "Bars are your return on the down payment and costs. Grades still follow the cap rate, shown in the table."
+    : "Bars are the cap rate, which is your full return when paying cash. Shaded bands mark the grades.";
+  $("#legend").innerHTML = `<span><i></i>Expected return</span><span><i class="o"></i>If rent comes in 10% lower</span>` +
+    (S.loan ? `<span><i class="s"></i>If the rate is 1 point higher</span>` : "");
+}
+
+function table(ok, bad) {
+  const cols = [["#", ""], ["House", ""], ["Grade", ""], ["Price", r => k(r.price)], ["All-in", r => money(r.all_in_cost)],
+    ["Rent", r => money(r.monthly_rent)], ["Cash flow/mo", r => money(r.monthly_cash_flow)], ["Cap rate", r => pct(r["cap_rate_%"])],
+    ["Cash return", r => pct(r["cash_on_cash_%"])], ["Rent −10%", r => pct(r["coc_if_rent_-10%"])],
+    ...(S.loan ? [["Rate +1pt", r => pct(r["coc_if_rate_+1%"])]] : []),
+    ["Max for a C", r => k(r.max_price_for_C)], ["1% rule", r => pct(r["rent_to_cost_%"])], ["Link", ""]];
+  $("#thead").innerHTML = `<tr>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr>`;
+  const link = u => /^https?:\/\//i.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">Listing</a>` : "";
+  $("#tbody").innerHTML = ok.map((r, i) => `<tr data-row="${r.row}" tabindex="0">
+      <td data-l="Rank">${i + 1}</td><td data-l="House"><b>${esc(r.address)}</b><br><span class="note">${esc(r.city)}, ${r.beds} bd</span></td>
+      <td data-l="Grade"><span class="g g-${esc(r.grade)}">${esc(r.grade)}</span></td>
+      ${cols.slice(3, -1).map(([h, f]) => { const t = f(r); return `<td data-l="${h}" class="${t.startsWith("−") ? "neg" : ""}">${esc(t)}</td>`; }).join("")}
+      <td data-l="Link">${link(r.listing_url)}</td></tr>`).join("") +
+    bad.map(r => `<tr data-row="${r.row}" tabindex="0"><td data-l="Rank">!</td><td data-l="House"><b>${esc(r.address || "Unnamed house")}</b></td>
+      <td class="err" colspan="${cols.length - 2}" data-l="Problem">Can't analyze: ${esc(r.error)}. Click to fix.</td></tr>`).join("");
+}
+
+// ---- house editor ----
+let editing = -1;
+function openEditor(row) {
+  editing = row;
+  const h = row >= 0 ? S.houses[row] : Object.fromEntries(S.columns.map(c => [c, ""]));
+  if (row < 0) Object.assign(h, {area: "OKC", beds: "3", baths: "2"});
+  $("#edt").textContent = row >= 0 ? (h.address || "Edit house") : "Add a house";
+  $("#del").hidden = row < 0;
+  $("#fields").innerHTML = S.columns.map(c => {
+    const [label, hint, cls, choices] = FIELDS[c] || [c];
+    const opts = choices && !choices.includes(h[c] ?? "") ? [h[c], ...choices] : choices;  // never silently change an unusual value
+    const id = "f-" + c.replace(/\W/g, "_"), v = h[c] ?? "";
+    const input = opts ? `<select id="${id}" data-c="${esc(c)}">${opts.map(o => `<option${o === v ? " selected" : ""} value="${o}">${o || "Default"}</option>`).join("")}</select>`
+      : c === "notes" ? `<textarea id="${id}" data-c="${esc(c)}" rows="2">${esc(v)}</textarea>`
+      : `<input id="${id}" data-c="${esc(c)}" value="${esc(v)}"${/price|rent|estimate|monthly|override|beds|baths|months/.test(c) ? ' inputmode="decimal"' : ""}>`;
+    return `<div class="field ${cls || ""}"><label for="${id}">${esc(label)}</label>${input}${hint ? `<small>${esc(hint)}</small>` : ""}</div>`;
+  }).join("");
+  $("#ed").showModal();
+}
+$("#edf").onsubmit = () => {
+  const h = {};
+  $("#fields").querySelectorAll("[data-c]").forEach(el => h[el.dataset.c] = el.value.trim());
+  if (editing >= 0) S.houses[editing] = h; else S.houses.push(h);
+  markDirty();
+};
+$("#cancel").onclick = () => $("#ed").close();
+$("#del").onclick = () => {
+  if (!confirm(`Remove ${S.houses[editing].address || "this house"} from the list?`)) return;
+  S.houses.splice(editing, 1); $("#ed").close(); markDirty();
+};
+$("#add").onclick = () => openEditor(-1);
+const pick = e => { const el = e.target.closest("[data-row]"); if (el && !e.target.closest("a")) openEditor(+el.dataset.row); };
+$("#chart").addEventListener("click", pick);
+$("#tbody").addEventListener("click", pick);
+$("#tbody").addEventListener("keydown", e => { if (e.key === "Enter") pick(e); });
+
+$("#save").onclick = async () => {
+  const r = await fetch("/api/save", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({houses: S.houses})});
+  const d = await r.json();
+  if (!r.ok) return toast(d.error);
+  S.dirty = false; setStatus(); toast(`Saved ${d.saved} houses to ${d.file}. The old version is kept as ${d.file}.bak`);
+};
+$("#revert").onclick = () => { if (!S.dirty || confirm("Throw away your unsaved changes?")) load(); };
+addEventListener("beforeunload", e => { if (S.dirty) e.preventDefault(); });
+load();
+}
+</script>
+</body>
+</html>

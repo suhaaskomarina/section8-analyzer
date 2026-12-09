@@ -59,3 +59,40 @@ def test_max_price_for_c_lands_on_6_percent_cap_rate():
     row = house()
     price = s8.max_price_for_c(row, A)
     assert s8.analyze({**row, "list_price": price}, A)["cap_rate_%"] == pytest.approx(6, abs=0.05)
+
+
+# --- web app (--web) ---
+import json
+
+
+def test_page_assumptions_round_trip():
+    sent = json.loads(json.dumps(A))  # what the page sends back: bedroom keys become strings
+    assert s8.parse_assumptions(sent) == A
+
+
+def test_page_assumptions_reject_text():
+    bad = json.loads(json.dumps(A))
+    bad["interest_rate"] = "lots"
+    with pytest.raises(ValueError):
+        s8.parse_assumptions(bad)
+
+
+def test_bad_house_becomes_error_row_not_crash():
+    rows = s8.analyze_all([house(), house(list_price="")], A, False)
+    assert "error" not in rows[0] and rows[0]["grade"]
+    assert rows[1]["error"] and rows[1]["row"] == 1
+
+
+def test_clean_houses_rejects_non_list():
+    with pytest.raises(ValueError):
+        s8.clean_houses({"address": "x"})
+
+
+def test_save_keeps_backup(tmp_path):
+    path = tmp_path / "houses.csv"
+    path.write_text("address\nold\n")
+    s8.save_houses(path, [house(list_price="99000")])
+    assert (tmp_path / "houses.csv.bak").read_text() == "address\nold\n"
+    assert "99000" in path.read_text()
+    with pytest.raises(ValueError):
+        s8.save_houses(path, [])
