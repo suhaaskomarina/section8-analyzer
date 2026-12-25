@@ -96,3 +96,52 @@ def test_save_keeps_backup(tmp_path):
     assert "99000" in path.read_text()
     with pytest.raises(ValueError):
         s8.save_houses(path, [])
+
+
+# --- website (docs/index.html) has its own JavaScript copy of the math ---
+import re
+import shutil
+import subprocess
+
+
+def site_script():
+    page = s8.SITE_PAGE.read_text(encoding="utf-8")
+    return page[page.index("const ZIP_FMR"):page.index("const $ =")]
+
+
+def test_site_rents_match_cache():
+    cache = json.loads(s8.FMR_CACHE.read_text())
+    site = json.loads(re.search(r"const ZIP_FMR = (.*);", site_script())[1])
+    assert site == {z: r for c in cache.values() for z, r in c["zips"].items()}
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+def test_site_math_matches_python(monkeypatch):
+    for name in ("FMR", "ZIP_FMR"):
+        monkeypatch.setattr(s8, name, dict(getattr(s8, name)))  # undo the cache load afterwards
+    s8.load_fmr_cache()
+    cases = [dict(zip=z, area=area, beds=beds, price=price, rehab=rehab, loan=loan)
+             for area, zips in s8.ZIP_FMR.items() for z in zips
+             for beds in (2, 3, 4, 5) for price, rehab in ((50_000, 0), (98_000, 18_000), (300_000, 80_000))
+             for loan in (False, True)]
+    js = site_script() + """
+      const cases = JSON.parse(require("fs").readFileSync(0, "utf8"));
+      console.log(JSON.stringify(cases.map(h => { const m = calc(h);
+        return [m.rent, m.cf / 12, m.allIn, m.cap, m.coc, calc(h, 0.9).coc, maxPriceForC(h), grade(m.cap)]; })));"""
+    out = subprocess.run(["node", "-e", js], input=json.dumps(cases), capture_output=True, text=True, check=True)
+    for c, got in zip(cases, json.loads(out.stdout), strict=True):
+        h = house(zip=c["zip"], area=c["area"], beds=str(c["beds"]), list_price=str(c["price"]), rehab_estimate=str(c["rehab"]))
+        r, w = s8.analyze(h, A, c["loan"]), s8.what_ifs(h, A, c["loan"])
+        want = [r["monthly_rent"], r["monthly_cash_flow"], r["all_in_cost"], r["cap_rate_%"], r["cash_on_cash_%"], w["coc_if_rent_-10%"]]
+        # Python rounds its results, so allow half a dollar / half a hundredth of a percent
+        for g, x, tol in zip(got, want, [.501] * 3 + [.00501] * 3):
+            assert abs(g - x) <= tol, (c, got, want)
+        assert got[6] == w["max_price_for_C"], (c, got, w)
+        assert got[7] == s8.grade(r["cap_rate_%"]), (c, got)
+    # the answer must not depend on the list price (it was once capped at 3x)
+    assert s8.max_price_for_c(house(list_price="20000"), A) == s8.max_price_for_c(house(), A)
+
+
+def test_unknown_zip_is_flagged():
+    assert s8.rent_basis(house(zip="99999")) == "metro average - ZIP not found"
+    assert s8.zip5(house(zip="73110-1234")) == "73110"

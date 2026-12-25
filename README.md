@@ -20,7 +20,8 @@ It only runs on your computer; nobody else can open it. Use `--web my_houses.csv
 1. `pip install pandas jinja2 requests pytest` (if you don't have them)
 2. Replace the EXAMPLE rows in `candidates.csv` with real listings from Zillow/Redfin
    - `area`: `OKC` (Oklahoma, Cleveland, Canadian, Logan, McClain counties) or `TULSA`
-   - `zip`: used for ZIP-level rents if HUD sets them by ZIP for that metro (see below)
+   - `zip`: important - HUD sets OKC and Tulsa voucher rents by ZIP. If a ZIP isn't in HUD's table the
+     script uses the metro average and tells you (see `rent_basis` in the results)
    - `rehab_estimate`: your best guess at repairs (fixer-uppers)
    - `fmr_override`: only if the house is outside both metros - type that area's FMR
    - `market_rent`: what similar non-voucher houses nearby rent for (Zillow/Rentometer comps).
@@ -40,8 +41,10 @@ It only runs on your computer; nobody else can open it. Use `--web my_houses.csv
 1. Get a free token: sign up at https://www.huduser.gov/hudapi/public/register, choose the
    Fair Market Rents dataset, then "Create New Token".
 2. In PowerShell: `$env:HUD_TOKEN = "your-token"` then `python section8_analyzer.py --fetch-fmr`
-3. This saves `fmr_cache.json`, which replaces the hardcoded FMR table from then on. If HUD
-   sets OKC or Tulsa rents by ZIP code (Small Area FMRs), each house's `zip` is used automatically.
+3. This updates `fmr_cache.json` (rents for every ZIP) and copies them into the website, `docs/index.html`.
+
+`fmr_cache.json` currently holds HUD's FY2027 rents (Oct 1 2026 - Sep 30 2027), copied from
+https://www.huduser.gov/datasets/fmr/fmr2027
 
 ## Before trusting the numbers
 Edit `ASSUMPTIONS` at the top of the script:

@@ -210,7 +210,7 @@ const SETTINGS = [
 ];
 // Labels and hints for the house editor; unknown CSV columns still get a plain text box
 const FIELDS = {
-  address: ["Address", "", "wide"], city: ["City"], zip: ["ZIP", "Used for ZIP-level rents if HUD has them"],
+  address: ["Address", "", "wide"], city: ["City"], zip: ["ZIP", "HUD sets voucher rents by ZIP, so this drives the rent"],
   area: ["Metro", "", "", ["OKC", "TULSA"]], beds: ["Bedrooms"], baths: ["Bathrooms"],
   list_price: ["List price ($)"], rehab_estimate: ["Repair estimate ($)"], hoa_monthly: ["HOA ($/month)"],
   market_rent: ["Market rent ($/month)", "What similar non-voucher houses rent for. Caps the rent."],
@@ -360,7 +360,7 @@ function table(ok, bad) {
   $("#thead").innerHTML = `<tr>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr>`;
   const link = u => /^https?:\/\//i.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">Listing</a>` : "";
   $("#tbody").innerHTML = ok.map((r, i) => `<tr data-row="${r.row}" tabindex="0">
-      <td data-l="Rank">${i + 1}</td><td data-l="House"><b>${esc(r.address)}</b><br><span class="note">${esc(r.city)}, ${r.beds} bd</span></td>
+      <td data-l="Rank">${i + 1}</td><td data-l="House"><b>${esc(r.address)}</b><br><span class="note">${esc(r.city)}, ${r.beds} bd, rent from ${esc(r.rent_basis)}</span></td>
       <td data-l="Grade"><span class="g g-${esc(r.grade)}">${esc(r.grade)}</span></td>
       ${cols.slice(3, -1).map(([h, f]) => { const t = f(r); return `<td data-l="${h}" class="${t.startsWith("−") ? "neg" : ""}">${esc(t)}</td>`; }).join("")}
       <td data-l="Link">${link(r.listing_url)}</td></tr>`).join("") +

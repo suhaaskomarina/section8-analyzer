@@ -25,6 +25,7 @@ import copy
 import http.server
 import json
 import os
+import re
 import shutil
 import sys
 import webbrowser
@@ -33,26 +34,28 @@ from pathlib import Path
 import pandas as pd  # [java] like importing a library; `as pd` is just a short alias
 
 # ---------------------------------------------------------------------------
-# 1. HUD Fair Market Rents (FY2026, effective Oct 1 2025 - Sep 30 2026)
-#    Source: HUD USER FY2026 FMRs. Run with --fetch-fmr every October to
-#    refresh them automatically (saved in fmr_cache.json, which overrides
-#    this table), or update by hand from
+# 1. HUD Fair Market Rents (FY2027, effective Oct 1 2026 - Sep 30 2027)
+#    HUD requires ZIP-level rents (Small Area FMRs) for vouchers in both
+#    metros. Those live in fmr_cache.json; this metro-wide table is only the
+#    fallback for a ZIP that isn't in it. Run with --fetch-fmr every October
+#    to refresh both, or look them up at
 #    https://www.huduser.gov/portal/datasets/fmr.html
 #    OKC metro area includes Oklahoma, Cleveland (Norman), Canadian (Mustang,
 #    Yukon), Logan, and McClain counties. Edmond, Moore, Midwest City, Bethany
 #    are all in it.
 # ---------------------------------------------------------------------------
 FMR = {  # [java] a dict is like HashMap<String, HashMap<Integer, Integer>>
-    "OKC":   {0: 939, 1: 1017, 2: 1244, 3: 1675, 4: 1857},
-    "TULSA": {0: 933, 1: 987,  2: 1217, 3: 1602, 4: 1858},
+    "OKC":   {0: 958, 1: 1040, 2: 1264, 3: 1713, 4: 1923},
+    "TULSA": {0: 947, 1: 1007, 2: 1229, 3: 1611, 4: 1882},
 }
 
-# ZIP-level "Small Area FMRs": filled from fmr_cache.json by --fetch-fmr, only
-# if HUD sets that metro's rents by ZIP. {"OKC": {"73110": [0BR, 1BR, ..., 4BR]}}
+# ZIP-level "Small Area FMRs", loaded from fmr_cache.json.
+# {"OKC": {"73110": [0BR, 1BR, ..., 4BR]}}
 ZIP_FMR = {}
 
 HUD_METRO_CODES = {"OKC": "METRO36420M36420", "TULSA": "METRO46140M46140"}
 FMR_CACHE = Path(__file__).with_name("fmr_cache.json")
+SITE_PAGE = Path(__file__).parent / "docs" / "index.html"
 HUD_BEDROOM_KEYS = ["Efficiency", "One-Bedroom", "Two-Bedroom", "Three-Bedroom", "Four-Bedroom"]
 
 # ---------------------------------------------------------------------------
@@ -120,7 +123,18 @@ def fetch_fmr(token):
                        "metro": tables.pop("MSA level"), "zips": tables}
         print(f"  {area}: FY{cache[area]['year']} FMRs, {len(tables)} ZIP-level tables")
     FMR_CACHE.write_text(json.dumps(cache, indent=1))
-    print(f"Saved {FMR_CACHE.name}\n")
+    sync_site()
+    print(f"Saved {FMR_CACHE.name} and updated {SITE_PAGE.name}\n")
+
+
+def sync_site():
+    """The website has no Python behind it, so copy the cached rents and year into its page."""
+    cache = json.loads(FMR_CACHE.read_text())
+    zips = {z: rents for c in cache.values() for z, rents in c["zips"].items()}
+    page = SITE_PAGE.read_text(encoding="utf-8")
+    page = re.sub(r"const ZIP_FMR = .*;", f"const ZIP_FMR = {json.dumps(zips, separators=(',', ':'))};", page)
+    page = re.sub(r"FY20\d\d", f"FY{cache['OKC']['year']}", page)
+    SITE_PAGE.write_text(page, encoding="utf-8")
 
 
 def load_fmr_cache():
@@ -130,6 +144,19 @@ def load_fmr_cache():
     for area, c in json.loads(FMR_CACHE.read_text()).items():
         FMR[area] = dict(enumerate(c["metro"]))
         ZIP_FMR[area] = c["zips"]
+
+
+def zip5(row):
+    return str(row.get("zip") or "").strip()[:5]  # also accepts ZIP+4
+
+
+def rent_basis(row):
+    """Which HUD number the rent came from, so a mistyped ZIP is visible in the results."""
+    if row.get("fmr_override") not in (None, ""):
+        return "your FMR override"
+    if zip5(row) in ZIP_FMR.get(str(row["area"]).upper(), {}):
+        return f"ZIP {zip5(row)}"
+    return "metro average - ZIP not found"
 
 
 def section8_rent(row, a):
@@ -144,7 +171,7 @@ def section8_rent(row, a):
         if area not in FMR:
             raise ValueError(f"Unknown area '{area}' for {row['address']}. "
                              f"Use OKC or TULSA, or fill in fmr_override.")
-        table = ZIP_FMR.get(area, {}).get(str(row.get("zip", "")), FMR[area])
+        table = ZIP_FMR.get(area, {}).get(zip5(row), FMR[area])
         fmr = table[b] * (1 + 0.15 * max(beds - 4, 0))  # HUD: +15% of the 4BR FMR per bedroom past 4
 
     heat = (row.get("heat") or "gas").lower()
@@ -212,6 +239,7 @@ def analyze(row, a, use_loan=False, rent_factor=1.0):
         "startup_cost": round(startup_cost),
         "all_in_cost": round(all_in_cost),
         "monthly_rent": round(rent),
+        "rent_basis": rent_basis(row),
         "monthly_expenses": round(expenses / 12),
         "monthly_cash_flow": round(cash_flow / 12),
         "cap_rate_%": round(noi / all_in_cost * 100, 2),
@@ -232,13 +260,13 @@ def grade(cap_rate):
     return "Pass"
 
 
-def max_price_for_c(row, a):
+def max_price_for_c(row, a, use_loan=False):
     """Highest list price at which the house still grades C or better (what to offer).
     Cap rate falls as price rises, so a binary search finds the cutoff."""
-    lo, hi = 0.0, float(row["list_price"]) * 3
+    lo, hi = 0.0, 10_000_000.0
     for _ in range(40):
         mid = (lo + hi) / 2
-        ok = grade(analyze({**row, "list_price": mid}, a)["cap_rate_%"]) != "Pass"
+        ok = grade(analyze({**row, "list_price": mid}, a, use_loan)["cap_rate_%"]) != "Pass"
         lo, hi = (mid, hi) if ok else (lo, mid)
     return round(lo, -3) if lo > 0 else None  # None = no price works
 
@@ -247,7 +275,7 @@ def what_ifs(row, a, use_loan):
     """Stress tests: how the deal holds up if things go worse than planned."""
     out = {
         "coc_if_rent_-10%": analyze(row, a, use_loan, rent_factor=0.9)["cash_on_cash_%"],
-        "max_price_for_C": max_price_for_c(row, a),
+        "max_price_for_C": max_price_for_c(row, a, use_loan),
     }
     if use_loan:
         worse_rate = {**a, "interest_rate": a["interest_rate"] + 0.01}  # [java] copy of the map with one key changed
@@ -429,6 +457,9 @@ def main():
     show = ["address", "city", "beds", "all_in_cost", "monthly_rent", "monthly_cash_flow",
             "cap_rate_%", "cash_on_cash_%", "rent_to_cost_%", "max_price_for_C", "grade"]
     print(df[show].to_string())
+
+    for _, r in df[df["rent_basis"].str.startswith("metro")].iterrows():
+        print(f"\nCheck the ZIP for {r['address']}: not in HUD's table, so its rent is only the metro average.")
 
     df.to_csv("ranked_deals.csv", index_label="rank")
     stress = ["coc_if_rent_-10%"] + (["coc_if_rate_+1%"] if use_loan else [])

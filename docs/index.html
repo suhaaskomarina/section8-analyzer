@@ -70,6 +70,7 @@ nav .btn{min-height:38px;padding:0 16px;font-size:14px}
 .field label,.field .lab{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-bottom:8px}
 .field output{color:var(--ink)}
 input[type=range]{width:100%;accent-color:#818cf8;height:24px;margin:0}
+.zip{width:100%;min-height:44px;padding:0 14px;font-size:16px;color:var(--ink);background:rgba(255,255,255,.02);border:1px solid var(--line);border-radius:10px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:10px;padding:3px;background:rgba(255,255,255,.02)}
 .seg button{all:unset;text-align:center;padding:8px 0;border-radius:7px;font-size:14px;color:var(--mute);cursor:pointer;transition:background .2s,color .2s;min-height:22px}
 .seg button[aria-pressed=true]{background:rgba(255,255,255,.1);color:var(--ink)}
@@ -187,7 +188,7 @@ footer p{margin:0;max-width:60ch}
 <section class="hero">
   <div class="grid-bg"></div><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div>
   <div class="wrap">
-    <a class="pill rv" href="#method"><b>FY2026</b>Uses HUD's current Fair Market Rents</a>
+    <a class="pill rv" href="#method"><b>FY2027</b>Uses HUD's ZIP-level voucher rents</a>
     <h1 class="rv">Find Profitable Section 8 Properties in Seconds</h1>
     <p class="lede rv">Analyze rental income, cash flow, ROI, Cap Rate, and risk before making your next investment decision.</p>
     <div class="ctas rv">
@@ -203,8 +204,7 @@ footer p{margin:0;max-width:60ch}
           <div class="field"><label for="rehab">Repairs <output class="num" id="o-rehab"></output></label><input type="range" id="rehab" min="0" max="80000" step="1000" value="18000"></div>
           <div class="field"><span class="lab" id="l-beds">Bedrooms</span><div class="seg" role="group" aria-labelledby="l-beds" id="beds">
             <button data-v="2">2</button><button data-v="3" aria-pressed="true">3</button><button data-v="4">4</button><button data-v="5">5</button></div></div>
-          <div class="field"><span class="lab" id="l-metro">Metro</span><div class="seg" role="group" aria-labelledby="l-metro" id="metro">
-            <button data-v="OKC" aria-pressed="true">Oklahoma City</button><button data-v="TULSA">Tulsa</button></div></div>
+          <div class="field"><label for="zip">ZIP code <output id="o-zip" role="status"></output></label><input class="zip num" id="zip" inputmode="numeric" maxlength="5" autocomplete="off" value="73008"></div>
           <div class="field"><span class="lab" id="l-fin">Financing</span><div class="seg" role="group" aria-labelledby="l-fin" id="fin">
             <button data-v="cash" aria-pressed="true">All cash</button><button data-v="loan">25% down</button></div></div>
           <p class="note">Sample property. Uses the analyzer's default assumptions: 1.2% tax, $3,000 insurance, 18% of rent for vacancy and upkeep, 7% loan.</p>
@@ -237,8 +237,8 @@ footer p{margin:0;max-width:60ch}
     </div>
 
     <div class="facts rv">
-      <div><b>FY2026</b><span>HUD Fair Market Rents</span></div>
-      <div><b>2 metros</b><span>Oklahoma City and Tulsa built in</span></div>
+      <div><b>FY2027</b><span>HUD Fair Market Rents</span></div>
+      <div><b>251 ZIP codes</b><span>across Oklahoma City and Tulsa</span></div>
       <div><b>12</b><span>assumptions you can tune</span></div>
       <div><b>100% local</b><span>Your deal list never leaves your computer</span></div>
     </div>
@@ -277,7 +277,7 @@ footer p{margin:0;max-width:60ch}
       <h2>No black box. Here's the math.</h2>
       <p class="lede">Every figure comes from a formula you can read in one Python file, covered by automated tests.</p>
       <ul>
-        <li><b>Rent</b> is HUD's Fair Market Rent times the payment standard, minus the tenant's utility allowance, capped at what similar unassisted homes rent for.</li>
+        <li><b>Rent</b> is HUD's Fair Market Rent for the ZIP code times the payment standard, minus the tenant's utility allowance, capped at what similar unassisted homes rent for.</li>
         <li><b>Expenses</b> are property tax, insurance, HOA and utilities you pay, plus set-asides from rent for vacancy, repairs, big-ticket replacements and management.</li>
         <li><b>All-in cost</b> adds closing costs, repairs and the bills you carry before the first rent check.</li>
         <li><b>Grades</b> follow cap rate: A at 10%+, B at 8%+, C at 6%+, otherwise Pass.</li>
@@ -300,7 +300,7 @@ footer p{margin:0;max-width:60ch}
 <section class="band" style="padding-top:0">
   <div class="wrap faq">
     <div class="head rv" style="margin-bottom:16px"><h2>Questions</h2></div>
-    <details class="rv"><summary>Where do the rent numbers come from?</summary><p>HUD publishes Fair Market Rents for every metro each October. The analyzer ships with the FY2026 figures for Oklahoma City and Tulsa, and one command downloads the latest from HUD's API, including ZIP-level rents where HUD sets them.</p></details>
+    <details class="rv"><summary>Where do the rent numbers come from?</summary><p>HUD publishes Fair Market Rents for every metro each October. Voucher programs in the Oklahoma City and Tulsa metros use ZIP-level rents, and the analyzer ships with the FY2027 figures for every ZIP in both.</p></details>
     <details class="rv"><summary>Does it work outside Oklahoma?</summary><p>Yes. Type the local Fair Market Rent into a house's FMR override and every other calculation works the same. Set the utility allowances to your housing authority's schedule.</p></details>
     <details class="rv"><summary>Why is my rent lower than the Fair Market Rent?</summary><p>When the tenant pays utilities, the housing authority subtracts a utility allowance before paying you. It also won't approve more than similar non-voucher homes nearby rent for, so add a market rent and the analyzer caps it there.</p></details>
     <details class="rv"><summary>Is this financial advice?</summary><p>No. It's an estimating tool. Confirm the payment standard, utility allowance, taxes and insurance for each property, and talk to a licensed professional before you buy.</p></details>
@@ -328,11 +328,12 @@ footer p{margin:0;max-width:60ch}
 <script>
 {
 // Same model and defaults as section8_analyzer.py (all-cash or 25% down at 7% for 30 years)
-const FMR = {OKC: [939, 1017, 1244, 1675, 1857], TULSA: [933, 987, 1217, 1602, 1858]};
+// HUD rents by ZIP, [studio, 1, 2, 3, 4 bedrooms]. Written by sync_site() in section8_analyzer.py; don't edit by hand
+const ZIP_FMR = {"73002":[660,720,940,1270,1570],"73003":[1200,1310,1590,2160,2420],"73007":[830,900,1090,1480,1660],"73008":[920,1000,1220,1650,1860],"73010":[870,950,1200,1620,1910],"73012":[1440,1560,1900,2580,2890],"73013":[1300,1410,1710,2320,2600],"73014":[860,940,1140,1550,1730],"73016":[1050,1160,1470,1850,2140],"73019":[990,1080,1310,1780,1990],"73020":[1170,1280,1550,2100,2360],"73022":[1060,1150,1400,1900,2130],"73025":[1120,1220,1490,1990,2250],"73026":[920,1000,1220,1650,1860],"73027":[710,750,920,1250,1370],"73028":[740,810,990,1330,1490],"73031":[870,950,1200,1620,1910],"73034":[1040,1130,1370,1860,2080],"73036":[800,860,1050,1420,1600],"73040":[840,860,1100,1360,1510],"73044":[800,860,1050,1420,1600],"73045":[870,930,1120,1510,1710],"73047":[820,850,1060,1360,1430],"73049":[850,920,1120,1520,1700],"73050":[690,750,920,1240,1390],"73051":[830,900,1090,1480,1660],"73052":[740,760,980,1300,1570],"73054":[820,870,1020,1370,1560],"73056":[710,780,970,1250,1410],"73057":[720,730,950,1260,1540],"73058":[790,830,990,1330,1510],"73059":[830,890,1120,1490,1700],"73063":[740,790,970,1300,1470],"73064":[1110,1210,1470,1990,2240],"73065":[870,950,1150,1560,1750],"73066":[1070,1170,1410,1920,2150],"73068":[920,1000,1210,1640,1840],"73069":[930,1010,1230,1670,1870],"73070":[970,1050,1280,1730,1950],"73071":[970,1050,1280,1730,1950],"73072":[1000,1090,1320,1790,2010],"73073":[700,730,920,1190,1400],"73074":[700,710,930,1230,1510],"73078":[1410,1530,1860,2520,2830],"73080":[780,850,1030,1400,1570],"73083":[940,1020,1240,1680,1890],"73084":[990,1080,1310,1780,1990],"73085":[1060,1150,1400,1900,2130],"73090":[920,1000,1210,1640,1840],"73093":[920,990,1220,1640,1820],"73095":[780,850,1030,1400,1570],"73097":[1250,1350,1650,2230,2500],"73099":[1080,1180,1430,1940,2180],"73101":[940,1020,1240,1680,1890],"73102":[1180,1280,1560,2110,2370],"73103":[1070,1160,1410,1910,2140],"73104":[1300,1410,1710,2320,2600],"73105":[970,1050,1280,1730,1950],"73106":[920,1000,1220,1650,1860],"73107":[890,970,1180,1600,1790],"73108":[790,860,1040,1410,1580],"73109":[780,850,1030,1400,1570],"73110":[890,970,1180,1600,1790],"73111":[830,900,1090,1480,1660],"73112":[990,1070,1300,1760,1980],"73113":[940,1020,1240,1680,1890],"73114":[1000,1090,1320,1790,2010],"73115":[860,940,1140,1550,1730],"73116":[990,1080,1310,1780,1990],"73117":[880,950,1160,1570,1760],"73118":[920,1000,1220,1650,1860],"73119":[810,880,1070,1450,1630],"73120":[1020,1100,1340,1820,2040],"73121":[840,910,1110,1500,1690],"73122":[840,910,1110,1500,1690],"73123":[940,1020,1240,1680,1890],"73127":[820,890,1080,1460,1640],"73128":[1170,1270,1540,2090,2340],"73129":[820,890,1080,1460,1640],"73130":[1010,1090,1330,1800,2020],"73131":[1440,1560,1900,2580,2890],"73132":[890,970,1180,1600,1790],"73134":[1070,1160,1410,1910,2140],"73135":[1050,1140,1390,1880,2110],"73136":[940,1020,1240,1680,1890],"73137":[940,1020,1240,1680,1890],"73139":[830,900,1090,1480,1660],"73140":[940,1020,1240,1680,1890],"73141":[800,860,1050,1420,1600],"73142":[1050,1140,1390,1880,2110],"73143":[940,1020,1240,1680,1890],"73144":[940,1020,1240,1680,1890],"73145":[1420,1550,1880,2550,2860],"73146":[940,1020,1240,1680,1890],"73147":[940,1020,1240,1680,1890],"73148":[940,1020,1240,1680,1890],"73149":[880,950,1160,1570,1760],"73150":[730,790,960,1300,1460],"73151":[1020,1110,1350,1830,2050],"73152":[940,1020,1240,1680,1890],"73153":[990,1080,1310,1780,1990],"73154":[940,1020,1240,1680,1890],"73155":[940,1020,1240,1680,1890],"73156":[940,1020,1240,1680,1890],"73157":[940,1020,1240,1680,1890],"73159":[970,1050,1280,1730,1950],"73160":[1020,1110,1350,1830,2050],"73162":[980,1060,1290,1750,1960],"73165":[910,990,1200,1630,1830],"73169":[1070,1160,1410,1910,2140],"73170":[1290,1400,1700,2300,2590],"73172":[940,1020,1240,1680,1890],"73173":[1050,1140,1380,1870,2110],"73179":[1440,1560,1900,2580,2890],"73184":[940,1020,1240,1680,1890],"73189":[990,1080,1310,1780,1990],"73190":[940,1020,1240,1680,1890],"73194":[940,1020,1240,1680,1890],"73195":[940,1020,1240,1680,1890],"73742":[690,770,990,1210,1410],"73762":[710,780,970,1260,1440],"74059":[780,810,980,1350,1430],"74831":[740,780,980,1310,1520],"74851":[720,730,920,1230,1430],"74852":[700,700,920,1220,1440],"74857":[1050,1140,1390,1880,2110],"74872":[690,700,920,1210,1480],"74878":[710,720,930,1250,1460],"74881":[800,820,920,1220,1420],"74001":[840,900,1090,1440,1670],"74002":[710,750,920,1200,1400],"74003":[720,790,940,1270,1300],"74008":[1160,1230,1500,1970,2300],"74010":[750,790,970,1270,1480],"74011":[1200,1280,1560,2050,2390],"74012":[1090,1160,1420,1860,2170],"74013":[960,1020,1240,1630,1900],"74014":[1270,1350,1650,2160,2530],"74015":[990,1050,1280,1680,1960],"74016":[710,750,920,1210,1400],"74017":[940,1000,1220,1600,1870],"74018":[930,990,1210,1590,1850],"74019":[860,920,1120,1470,1720],"74021":[1050,1120,1360,1790,2080],"74022":[700,780,920,1250,1270],"74023":[730,750,920,1270,1340],"74028":[720,770,940,1230,1440],"74030":[710,750,920,1210,1400],"74031":[930,990,1210,1590,1850],"74033":[1160,1230,1500,1970,2300],"74035":[710,750,920,1200,1400],"74036":[860,910,1120,1470,1700],"74037":[1360,1440,1760,2310,2700],"74038":[890,950,1150,1530,1850],"74039":[840,890,1090,1430,1670],"74041":[1000,1060,1300,1700,1990],"74043":[960,1020,1240,1630,1900],"74044":[810,860,1050,1370,1610],"74046":[780,810,920,1220,1420],"74047":[780,810,990,1330,1460],"74048":[700,700,920,1140,1540],"74050":[710,750,920,1200,1400],"74051":[700,770,920,1240,1280],"74052":[710,750,920,1210,1410],"74053":[880,930,1140,1490,1750],"74054":[720,770,940,1230,1470],"74055":[1080,1150,1400,1840,2140],"74056":[710,750,920,1200,1400],"74060":[710,750,920,1200,1400],"74061":[770,850,1000,1360,1370],"74063":[890,950,1160,1520,1780],"74066":[890,940,1150,1510,1760],"74067":[860,910,1110,1460,1700],"74068":[710,760,930,1220,1420],"74070":[840,900,1090,1440,1670],"74071":[750,790,970,1270,1480],"74073":[860,920,1120,1470,1720],"74079":[800,820,920,1220,1410],"74080":[840,890,1090,1430,1650],"74081":[940,990,1230,1620,2010],"74084":[710,750,920,1200,1400],"74085":[720,750,920,1270,1340],"74101":[960,1020,1240,1630,1900],"74103":[1200,1280,1560,2050,2390],"74104":[1060,1130,1380,1810,2110],"74105":[980,1040,1270,1660,1940],"74106":[840,890,1090,1430,1670],"74107":[930,990,1210,1590,1850],"74108":[980,1040,1270,1660,1940],"74110":[820,870,1060,1390,1620],"74112":[970,1030,1260,1650,1930],"74114":[1160,1230,1500,1970,2300],"74115":[840,890,1090,1430,1670],"74116":[730,780,950,1250,1450],"74117":[920,980,1190,1570,1830],"74119":[1040,1110,1350,1770,2070],"74120":[950,1010,1230,1610,1880],"74126":[940,1000,1220,1600,1870],"74127":[920,970,1190,1560,1820],"74128":[950,1010,1230,1610,1880],"74129":[850,900,1100,1440,1680],"74130":[1000,1060,1300,1700,1990],"74131":[920,970,1190,1560,1820],"74132":[1030,1100,1340,1760,2050],"74133":[1150,1220,1490,1950,2280],"74134":[890,950,1160,1520,1780],"74135":[920,980,1200,1570,1840],"74136":[960,1020,1240,1630,1900],"74137":[1090,1160,1420,1860,2170],"74141":[960,1020,1240,1630,1900],"74145":[950,1010,1230,1610,1880],"74146":[890,940,1150,1510,1760],"74147":[960,1020,1240,1630,1900],"74148":[960,1020,1240,1630,1900],"74149":[960,1020,1240,1630,1900],"74150":[960,1020,1240,1630,1900],"74152":[960,1020,1240,1630,1900],"74153":[960,1020,1240,1630,1900],"74155":[960,1020,1240,1630,1900],"74156":[960,1020,1240,1630,1900],"74157":[960,1020,1240,1630,1900],"74158":[960,1020,1240,1630,1900],"74159":[960,1020,1240,1630,1900],"74169":[960,1020,1240,1630,1900],"74170":[960,1020,1240,1630,1900],"74171":[1000,1060,1290,1690,1980],"74172":[960,1020,1240,1630,1900],"74182":[960,1020,1240,1630,1900],"74186":[960,1020,1240,1630,1900],"74187":[960,1020,1240,1630,1900],"74192":[960,1020,1240,1630,1900],"74332":[800,810,1040,1350,1440],"74337":[710,720,920,1220,1270],"74352":[710,720,920,1220,1270],"74361":[760,770,980,1300,1350],"74403":[730,730,960,1210,1410],"74421":[870,870,1080,1490,1520],"74429":[870,930,1130,1480,1730],"74434":[700,710,920,1160,1300],"74436":[740,750,970,1240,1410],"74441":[800,800,1010,1270,1330],"74446":[820,870,1060,1390,1620],"74454":[710,750,920,1200,1400],"74458":[760,810,990,1290,1500],"74467":[780,830,1010,1320,1550],"74477":[780,830,1010,1320,1550],"74604":[650,710,920,1200,1270],"74633":[710,750,920,1200,1400],"74637":[710,750,920,1200,1400],"74650":[710,750,930,1200,1460],"74652":[750,800,980,1280,1480]};
 const UA = [150, 175, 210, 260, 300];
-function calc({price, rehab = 0, beds, metro, loan}, rentFactor = 1) {
+function calc({price, rehab = 0, beds, zip, loan}, rentFactor = 1) {
   const b = Math.min(beds, 4);
-  const rent = (FMR[metro][b] * (1 + 0.15 * Math.max(beds - 4, 0)) - UA[b]) * rentFactor;
+  const rent = (ZIP_FMR[zip][b] * (1 + 0.15 * Math.max(beds - 4, 0)) - UA[b]) * rentFactor;
   const yr = rent * 12, taxes = price * 0.012, ins = 3000;
   const vac = yr * 0.05, rep = yr * 0.08, res = yr * 0.05;
   const noi = yr - (taxes + ins + vac + rep + res);
@@ -342,9 +343,9 @@ function calc({price, rehab = 0, beds, metro, loan}, rentFactor = 1) {
   const allIn = price * 1.02 + rehab + startup, cash = allIn - loanAmt, cf = noi - ds;
   return {rent, taxes, ins, vac, rep, res, noi, ds, allIn, cash, cf, cap: noi / allIn * 100, coc: cf / cash * 100};
 }
-const grade = c => c >= 10 ? "A" : c >= 8 ? "B" : c >= 6 ? "C" : "Pass";
+const grade = cap => { const c = Math.round(cap * 100) / 100; return c >= 10 ? "A" : c >= 8 ? "B" : c >= 6 ? "C" : "Pass"; };  // rounds first, like Python
 function maxPriceForC(h) {
-  let lo = 0, hi = h.price * 3;
+  let lo = 0, hi = 1e7;
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; grade(calc({...h, price: m}).cap) !== "Pass" ? lo = m : hi = m; }
   return lo > 0 ? Math.round(lo / 1000) * 1000 : null;
 }
@@ -362,7 +363,7 @@ function tween(el, to, fmt) {
   el.classList.toggle("neg", to < 0);
 }
 
-const S = {price: 98000, rehab: 18000, beds: 3, metro: "OKC", loan: false};
+const S = {price: 98000, rehab: 18000, beds: 3, zip: "73008", loan: false};
 const PARTS = [["Property tax", "taxes", "#3f3f46"], ["Insurance", "ins", "#52525b"], ["Vacancy", "vac", "#6b21a8"], ["Repairs", "rep", "#7c3aed"],
   ["Reserves", "res", "#8b5cf6"], ["Loan", "ds", "#1e3a8a"]];
 function update() {
@@ -388,7 +389,14 @@ function update() {
 }
 $("#ticks").innerHTML = [0, 4, 6, 8, 10, 16].map(t => `<span style="left:${t / 16 * 100}%">${t}%</span>`).join("");
 for (const id of ["price", "rehab"]) $("#" + id).addEventListener("input", e => { S[id] = +e.target.value; update(); });
-for (const [id, key, conv] of [["beds", "beds", Number], ["metro", "metro", String], ["fin", "loan", v => v === "loan"]]) {
+const zipNote = t => $("#o-zip").textContent = t;
+zipNote("Bethany sample");
+$("#zip").addEventListener("input", e => {
+  const z = e.target.value.trim();
+  if (ZIP_FMR[z]) { S.zip = z; zipNote(""); update(); }
+  else zipNote(z.length < 5 ? `Still showing ${S.zip}` : `Not in OKC or Tulsa, showing ${S.zip}`);
+});
+for (const [id, key, conv] of [["beds", "beds", Number], ["fin", "loan", v => v === "loan"]]) {
   $("#" + id).addEventListener("click", e => {
     const btn = e.target.closest("button"); if (!btn) return;
     $("#" + id).querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === btn));
@@ -401,17 +409,17 @@ $("#cta").addEventListener("click", () => setTimeout(() => $("#price").focus({pr
 // worked example ledger, from the same numbers as the calculator
 function ledger(m) {
   const fmr = m.rent + UA[Math.min(S.beds, 4)];
-  const rows = [["HUD Fair Market Rent", fmr, "m"], ["− Utility allowance (tenant pays)", -UA[Math.min(S.beds, 4)], "m"], ["Voucher rent / month", m.rent, ""],
+  const rows = [[`HUD rent for ${S.zip}, ${S.beds} bedrooms`, fmr, "m"], ["− Utility allowance (tenant pays)", -UA[Math.min(S.beds, 4)], "m"], ["Voucher rent / month", m.rent, ""],
     ["Yearly rent", m.rent * 12, ""], ["− Tax, insurance, vacancy, repairs, reserves", -(m.taxes + m.ins + m.vac + m.rep + m.res), "m"],
     ["Net operating income", m.noi, ""], ["All-in cost", m.allIn, "m"], ["Cap rate", null, "t"]];
   $("#ledger").innerHTML = rows.map(([l, v, c]) => `<div class="${c}"><span>${l}</span><span class="num">${v === null ? pct(m.cap) : usd(v)}</span></div>`).join("");
 }
 
 // deal board (sample listings)
-const LISTINGS = [["412 Maple Ave", "Bethany", 3, 98000, 30000, "OKC"], ["1907 Cedar Ln", "Midwest City", 3, 132000, 8000, "OKC"],
-  ["88 Ridgeview Ct", "Moore", 4, 189000, 5000, "OKC"], ["2215 Elm St", "Glenpool", 4, 168000, 3000, "TULSA"],
-  ["630 Willow Dr", "Norman", 3, 205000, 0, "OKC"], ["74 Pecan St", "Midwest City", 5, 176000, 12000, "OKC"]]
-  .map(([a, c, beds, price, rehab, metro]) => ({a, c, beds, price, rehab, metro, ...calc({price, rehab, beds, metro, loan: false})}))
+const LISTINGS = [["412 Maple Ave", "Bethany", 3, 98000, 30000, "73008"], ["1907 Cedar Ln", "Midwest City", 3, 132000, 8000, "73110"],
+  ["88 Ridgeview Ct", "Moore", 4, 189000, 5000, "73160"], ["2215 Elm St", "Glenpool", 4, 168000, 3000, "74033"],
+  ["630 Willow Dr", "Norman", 3, 205000, 0, "73071"], ["74 Pecan St", "Midwest City", 5, 176000, 12000, "73110"]]
+  .map(([a, c, beds, price, rehab, zip]) => ({a, c, beds, price, rehab, zip, ...calc({price, rehab, beds, zip, loan: false})}))
   .sort((x, y) => y.coc - x.coc);
 const top = Math.max(...LISTINGS.map(l => l.coc), 10);
 $("#boardrows").innerHTML = LISTINGS.map(l => `<div class="brow">
@@ -429,7 +437,7 @@ const ICON = {
   share: '<path d="M4 4h16v12H8l-4 4V4Z"/><path d="M8 9h8M8 12h5"/>'};
 const FEATURES = [
   ["home", "Voucher-accurate rent", "Fair Market Rent times the payment standard, minus the utility allowance, the way housing authorities actually pay."],
-  ["zip", "ZIP-level rents", "Pulls current figures from HUD's API, including Small Area FMRs that change by ZIP code."],
+  ["zip", "ZIP-level rents", "HUD sets voucher rents by ZIP code here, so two similar houses can pay hundreds apart."],
   ["cap", "Cap rate and ROI", "Cap rate, cash-on-cash return, monthly cash flow, the 1% rule and payback years for every house."],
   ["shield", "Stress tests", "See each deal with rent 10% lower or a rate one point higher before you commit."],
   ["tag", "Your max offer", "The highest price that still earns a C grade, so you walk into negotiation with a number."],
