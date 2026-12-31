@@ -1,5 +1,7 @@
 # Section 8 Investment Analyzer
 
+[![tests](https://github.com/suhaaskomarina/section8-analyzer/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/suhaaskomarina/section8-analyzer/actions/workflows/tests.yml)
+
 Estimates what a house would earn as a Section 8 (Housing Choice Voucher) rental in the Oklahoma City
 and Tulsa metros, then grades it and ranks it against other houses.
 
@@ -20,7 +22,7 @@ and Tulsa metros, then grades it and ranks it against other houses.
 | `web.html` | The deal board: edit houses, move sliders, save. All math runs in Python |
 | `docs/index.html` | The public website. No backend; its calculator is a JavaScript copy of the model |
 | `fmr_cache.json` | HUD rents by ZIP code |
-| `test_section8_analyzer.py` | 17 tests |
+| `test_section8_analyzer.py` | 17 tests, run by GitHub Actions on every push |
 
 Because the model exists in both Python and JavaScript, one test runs the website's real code in Node.js
 and compares it with Python on 12,048 cases. It caught three bugs when first written: grades rounded
