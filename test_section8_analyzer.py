@@ -120,10 +120,10 @@ def test_site_math_matches_python(monkeypatch):
     for name in ("FMR", "ZIP_FMR"):
         monkeypatch.setattr(s8, name, dict(getattr(s8, name)))  # undo the cache load afterwards
     s8.load_fmr_cache()
-    cases = [dict(zip=z, area=area, beds=beds, price=price, rehab=rehab, loan=loan)
+    cases = [dict(zip=z, area=area, beds=beds, price=price, rehab=rehab, down=down)
              for area, zips in s8.ZIP_FMR.items() for z in zips
              for beds in (2, 3, 4, 5) for price, rehab in ((50_000, 0), (98_000, 18_000), (300_000, 80_000))
-             for loan in (False, True)]
+             for down in (0.15, 0.25, 0.6, 1)]
     js = site_script() + """
       const cases = JSON.parse(require("fs").readFileSync(0, "utf8"));
       console.log(JSON.stringify(cases.map(h => { const m = calc(h);
@@ -131,7 +131,8 @@ def test_site_math_matches_python(monkeypatch):
     out = subprocess.run(["node", "-e", js], input=json.dumps(cases), capture_output=True, text=True, check=True)
     for c, got in zip(cases, json.loads(out.stdout), strict=True):
         h = house(zip=c["zip"], area=c["area"], beds=str(c["beds"]), list_price=str(c["price"]), rehab_estimate=str(c["rehab"]))
-        r, w = s8.analyze(h, A, c["loan"]), s8.what_ifs(h, A, c["loan"])
+        a, loan = {**A, "down_payment_pct": c["down"]}, c["down"] < 1
+        r, w = s8.analyze(h, a, loan), s8.what_ifs(h, a, loan)
         want = [r["monthly_rent"], r["monthly_cash_flow"], r["all_in_cost"], r["cap_rate_%"], r["cash_on_cash_%"], w["coc_if_rent_-10%"]]
         # Python rounds its results, so allow half a dollar / half a hundredth of a percent
         for g, x, tol in zip(got, want, [.501] * 3 + [.00501] * 3):
