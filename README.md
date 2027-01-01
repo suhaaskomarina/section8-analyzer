@@ -9,10 +9,13 @@ and Tulsa metros, then grades it and ranks it against other houses.
 
 ![The website's calculator showing rent, cash flow, cap rate and grade for a sample house](docs/screenshot.png)
 
+![Map of Oklahoma City and Tulsa ZIP codes shaded by HUD rent](docs/map.jpg)
+
 ## What it does
 - Looks up HUD's FY2027 voucher rent for the house's ZIP code (251 ZIPs) and bedroom count
 - Subtracts taxes, insurance, vacancy, repairs and loan payments to get cash flow, cap rate and
   cash-on-cash return
+- Maps HUD's rent for every ZIP code; click one to load it into the calculator
 - Stress-tests each deal: 10% less rent, a 1-point higher rate, and the most you could pay and still get a C
 
 ## How it's built
@@ -22,6 +25,7 @@ and Tulsa metros, then grades it and ranks it against other houses.
 | `web.html` | The deal board: edit houses, move sliders, save. All math runs in Python |
 | `docs/index.html` | The public website. No backend; its calculator is a JavaScript copy of the model |
 | `fmr_cache.json` | HUD rents by ZIP code |
+| `build_map.py` | Turns Census Bureau ZIP outlines into `docs/zip_shapes.js` for the rent map |
 | `test_section8_analyzer.py` | 17 tests, run by GitHub Actions on every push |
 
 Because the model exists in both Python and JavaScript, one test runs the website's real code in Node.js
@@ -69,6 +73,7 @@ It only runs on your computer; nobody else can open it. Use `--web my_houses.csv
    Fair Market Rents dataset, then "Create New Token".
 2. In PowerShell: `$env:HUD_TOKEN = "your-token"` then `python section8_analyzer.py --fetch-fmr`
 3. This updates `fmr_cache.json` (rents for every ZIP) and copies them into the website, `docs/index.html`.
+4. If HUD added ZIP codes, run `python build_map.py` to add their outlines to the map (no token needed).
 
 `fmr_cache.json` currently holds HUD's FY2027 rents (Oct 1 2026 - Sep 30 2027), copied from
 https://www.huduser.gov/datasets/fmr/fmr2027

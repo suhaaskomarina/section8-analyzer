@@ -166,11 +166,35 @@ details p{color:var(--mute);margin:12px 0 0}
 footer{border-top:1px solid var(--line);padding:40px 0 56px;color:var(--dim);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
 footer p{margin:0;max-width:60ch}
+/* rent map */
+.mapbar{display:flex;flex-wrap:wrap;gap:12px 24px;margin-bottom:16px}
+.mapbar .seg button{padding:8px 16px}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+.mapbox{position:relative;border-radius:16px;border:1px solid var(--line);background:#09090b;overflow:hidden}
+.mapbox svg{display:block;width:100%;aspect-ratio:5/4}
+#shapes path{stroke:#09090b;stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .35s}
+#shapes path:hover{stroke:#fff;stroke-width:1.5}
+#outline{fill:none;stroke:#fff;stroke-width:2.5;vector-effect:non-scaling-stroke;pointer-events:none}
+#cities text{fill:#fff;font-weight:500;text-anchor:middle;paint-order:stroke;stroke:rgba(0,0,0,.75);stroke-width:.25em;stroke-linejoin:round;pointer-events:none}
+.tip{position:absolute;pointer-events:none;padding:8px 12px;border-radius:10px;background:#18181b;border:1px solid rgba(255,255,255,.16);font-size:13px;line-height:1.4;white-space:nowrap}
+.tip b{display:block;font-size:15px}
+.mapside{border-radius:16px;border:1px solid var(--line);background:var(--glass);padding:24px;display:grid;gap:18px;align-content:start}
+.mapside p{margin:0;font-size:14px;color:var(--mute)}
+.mapside h3{font-size:28px}
+.mapside .big{font:500 34px/1.1 "Geist Mono",monospace;letter-spacing:-.02em;color:var(--ink)}
+.mapside .btn{justify-content:center}
+.ramp{height:10px;border-radius:999px}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:6px}
+.ziptable{max-height:380px;overflow:auto;margin-top:16px}
+.ziptable table{width:100%;border-collapse:collapse;font-size:14px}
+.ziptable th{position:sticky;top:0;background:#09090b;color:var(--mute);font-weight:500}
+.ziptable th,.ziptable td{padding:8px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.ziptable :is(th,td):nth-child(-n+2){text-align:left}
 /* reveal (only when JS is running, so nothing is hidden if it fails) */
 .js .rv{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
 .js .rv.in{opacity:1;transform:none}
-@media(max-width:1000px){.features{grid-template-columns:repeat(2,minmax(0,1fr))}.dash{grid-template-columns:minmax(0,1fr)}.inputs{border-right:0;border-bottom:1px solid var(--line);grid-template-columns:repeat(2,minmax(0,1fr))}.method,.start{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:760px){.links{display:none}nav .btn{margin-left:auto}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.facts div:nth-child(3){border-left:0}.facts div:nth-child(n+3){border-top:1px solid var(--line)}.steps{grid-template-columns:minmax(0,1fr)}.brow{grid-template-columns:minmax(0,1fr) 80px 56px}.brow .btrack{grid-column:1/-1;grid-row:2}}
+@media(max-width:1000px){.links{display:none}nav .btn{margin-left:auto}.features{grid-template-columns:repeat(2,minmax(0,1fr))}.dash{grid-template-columns:minmax(0,1fr)}.inputs{border-right:0;border-bottom:1px solid var(--line);grid-template-columns:repeat(2,minmax(0,1fr))}.method,.start,.mapgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.facts div:nth-child(3){border-left:0}.facts div:nth-child(n+3){border-top:1px solid var(--line)}.steps{grid-template-columns:minmax(0,1fr)}.brow{grid-template-columns:minmax(0,1fr) 80px 56px}.brow .btrack{grid-column:1/-1;grid-row:2}}
 @media(max-width:560px){nav.wrap{gap:12px}.logo{white-space:normal;line-height:1.2}.mark{flex:none}nav .btn{flex:none;width:44px;min-height:44px;padding:0;gap:0;justify-content:center;font-size:0}.inputs{grid-template-columns:minmax(0,1fr)}.features{grid-template-columns:minmax(0,1fr)}.risk{grid-template-columns:minmax(0,1fr)}.orb.a,.orb.b{width:420px;height:420px}.ctas .btn{flex:1 1 100%;justify-content:center}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.orb{animation:none}.js .rv{opacity:1;transform:none;transition:none}*{transition-duration:0s!important}}
 </style>
@@ -180,7 +204,7 @@ footer p{margin:0;max-width:60ch}
 <header>
   <nav class="wrap" aria-label="Main">
     <a class="logo" href="#top"><span class="mark"><svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5 8 3l6 5.5M4 7.5V13h8V7.5"/></svg></span>Section 8 Investment Analyzer</a>
-    <div class="links"><a href="#board">Dashboard</a><a href="#features">Features</a><a href="#method">Methodology</a><a href="#start">Get started</a></div>
+    <div class="links"><a href="#map">Rent map</a><a href="#board">Dashboard</a><a href="#features">Features</a><a href="#method">Methodology</a><a href="#start">Get started</a></div>
     <a class="btn" href="https://github.com/suhaaskomarina/section8-analyzer" rel="noopener"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>GitHub</a>
   </nav>
 </header>
@@ -246,7 +270,33 @@ footer p{margin:0;max-width:60ch}
   </div>
 </section>
 
-<section class="band" id="board">
+<section class="band" id="map">
+  <div class="wrap">
+    <div class="head rv"><h2>See where vouchers pay the most.</h2><p class="lede" id="maplede"></p></div>
+    <div class="mapbar">
+      <div class="seg" role="group" aria-label="Area shown" id="views">
+        <button data-v="all" aria-pressed="true">Both</button><button data-v="OKC" aria-pressed="false">Oklahoma City</button><button data-v="TULSA" aria-pressed="false">Tulsa</button></div>
+      <div class="seg" role="group" aria-label="Bedrooms" id="mapbeds">
+        <button data-v="2" aria-pressed="false">2 bd</button><button data-v="3" aria-pressed="true">3 bd</button><button data-v="4" aria-pressed="false">4 bd</button><button data-v="5" aria-pressed="false">5 bd</button></div>
+    </div>
+    <div class="mapgrid">
+      <div class="mapbox" id="mapbox">
+        <svg id="mapsvg" role="img" aria-label="Map of ZIP codes around Oklahoma City and Tulsa, shaded by HUD rent. The same rents are in the table below."><g id="shapes"></g><path id="outline"/><g id="cities"></g></svg>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <div class="mapside">
+        <div><div class="ramp" id="ramp"></div><div class="ends num"><span id="lo"></span><span id="hi"></span></div></div>
+        <div aria-live="polite" id="zipinfo" style="display:grid;gap:12px"></div>
+        <a class="btn" href="#analyze">Open in the calculator</a>
+        <p>High rent alone doesn't make a good deal. Homes in those ZIPs usually cost more too.</p>
+      </div>
+    </div>
+    <details id="zipdetails"><summary>See all rents as a table</summary><div class="ziptable" id="ziptable" tabindex="0" role="region" aria-label="HUD rents by ZIP code"></div></details>
+    <p class="note" style="margin-top:12px">HUD FY2027 rents before the utility allowance. ZIP outlines: U.S. Census Bureau, 2020. ZIPs with no area of their own, such as PO boxes, are only in the table.</p>
+  </div>
+</section>
+
+<section class="band" id="board" style="padding-top:0">
   <div class="wrap">
     <div class="head rv"><h2>Every listing, ranked by what it returns.</h2><p class="lede">Paste in the houses you're watching and the deal board sorts them by cash-on-cash return, grades each one, and shows how far you could go on price. Edit a house or drag an assumption and the ranking reorders on the spot.</p></div>
     <div class="board rv" id="boardrows"></div>
@@ -326,6 +376,7 @@ footer p{margin:0;max-width:60ch}
   </div>
 </footer>
 
+<script src="zip_shapes.js"></script>
 <script>
 {
 // Same model and defaults as section8_analyzer.py (30-year loan). down: 0.25 = 25% down, 1 = all cash; rate: 0.07 = 7%
@@ -391,23 +442,84 @@ function update() {
   $("#r-max").textContent = mx ? usd(mx) : "No price works";
   $("#r-cash").textContent = usd(m.cash);
   ledger(m);
+  drawMap(m, g);
 }
 $("#ticks").innerHTML = [0, 4, 6, 8, 10, 16].map(t => `<span style="left:${t / 16 * 100}%">${t}%</span>`).join("");
 for (const id of ["price", "rehab"]) $("#" + id).addEventListener("input", e => { S[id] = +e.target.value; update(); });
 const zipNote = t => $("#o-zip").textContent = t;
 zipNote("Bethany sample");
+function pickZip(z) { S.zip = z; zipNote(""); update(); }
 $("#zip").addEventListener("input", e => {
   const z = e.target.value.trim();
-  if (ZIP_FMR[z]) { S.zip = z; zipNote(""); update(); }
+  if (ZIP_FMR[z]) pickZip(z);
   else zipNote(z.length < 5 ? `Still showing ${S.zip}` : `Not in OKC or Tulsa, showing ${S.zip}`);
 });
 for (const id of ["down", "rate"]) $("#" + id).addEventListener("input", e => { S[id] = e.target.value / 100; update(); });
-const bedBtns = $("#beds").querySelectorAll("button");
+// the calculator and the map each have bedroom buttons; both set the same value
+const bedBtns = document.querySelectorAll("#beds button, #mapbeds button");
 bedBtns.forEach(btn => btn.addEventListener("click", () => {
-  bedBtns.forEach(x => x.setAttribute("aria-pressed", x === btn));
+  bedBtns.forEach(x => x.setAttribute("aria-pressed", x.dataset.v === btn.dataset.v));
   S.beds = +btn.dataset.v; update();
 }));
 $("#cta").addEventListener("click", () => setTimeout(() => $("#price").focus({preventScroll: true}), 500));
+
+// rent map: outlines come from zip_shapes.js, colors from ZIP_FMR
+const METRO = {OKC: "Oklahoma City", TULSA: "Tulsa"};
+const hudRent = (z, beds) => ZIP_FMR[z][Math.min(beds, 4)] * (1 + 0.15 * Math.max(beds - 4, 0));
+const RAMP = [[46, 28, 92], [124, 58, 237], [237, 233, 254]];  // low, middle, high rent
+const shade = t => { const i = t < .5 ? 0 : 1, f = t * 2 - i; return `rgb(${RAMP[i].map((c, k) => Math.round(c + (RAMP[i + 1][k] - c) * f))})`; };
+const areaOf = z => METRO[z in ZIP_SHAPES.OKC || z < "74000" ? "OKC" : "TULSA"];  // some 74xxx ZIPs are in the OKC metro
+const paths = new Map();
+for (const [z, d] of Object.entries({...ZIP_SHAPES.OKC, ...ZIP_SHAPES.TULSA})) {
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  p.setAttribute("d", d); p.dataset.zip = z; $("#shapes").append(p); paths.set(z, p);
+}
+$("#ramp").style.background = `linear-gradient(90deg,${[0, .5, 1].map(shade)})`;
+let mapBeds;
+function drawMap(m, g) {
+  const rents = Object.keys(ZIP_FMR).map(z => hudRent(z, S.beds)), lo = Math.min(...rents), hi = Math.max(...rents);
+  if (mapBeds !== S.beds) {
+    mapBeds = S.beds;
+    for (const [z, p] of paths) p.style.fill = shade((hudRent(z, S.beds) - lo) / (hi - lo));
+    $("#lo").textContent = usd(lo); $("#hi").textContent = usd(hi);
+    $("#maplede").textContent = `HUD's rent for a ${S.beds}-bedroom runs from ${usd(lo)} to ${usd(hi)} a month depending on the ZIP code. Pick one to load it into the calculator.`;
+  }
+  $("#outline").setAttribute("d", paths.get(S.zip)?.getAttribute("d") ?? "");
+  const rent = hudRent(S.zip, S.beds), rank = rents.filter(r => r > rent).length + 1;
+  $("#zipinfo").innerHTML = `<div><h3>${S.zip}</h3><p>${areaOf(S.zip)} metro${paths.has(S.zip) ? "" : ", not on the map"}</p></div>
+    <div><div class="big">${usd(rent)}</div><p>HUD rent for ${S.beds} bedrooms, ranked ${rank} of ${rents.length}</p></div>
+    <p>Your ${usd(S.price)} calculator house here: <b style="color:var(--ink)">grade ${g}</b>, ${pct(m.cap)} cap rate, ${usd(m.cf / 12)} a month.</p>`;
+}
+const VIEWS = {all: [240, 160, 3050, 2440], OKC: [670, 1285, 1100, 880], TULSA: [1900, 610, 1100, 880]};  // x, y, width, height in map units
+const CITIES = [["Oklahoma City", -97.516, 35.468, 1], ["Tulsa", -95.993, 36.154, 1], ["Norman", -97.439, 35.222, 1], ["Edmond", -97.478, 35.653, 0], ["Guthrie", -97.425, 35.879, 1],
+  ["El Reno", -97.955, 35.532, 1], ["Moore", -97.487, 35.339, 0], ["Yukon", -97.762, 35.507, 0], ["Midwest City", -97.37, 35.46, 0],
+  ["Broken Arrow", -95.791, 36.053, 0], ["Claremore", -95.616, 36.313, 1], ["Pawhuska", -96.337, 36.668, 1], ["Sapulpa", -96.114, 35.999, 0], ["Owasso", -95.855, 36.27, 0]];
+let view = "all";
+function drawView() {
+  const [x, y, w, h] = VIEWS[view], size = 12 * w / ($("#mapsvg").clientWidth || 800);  // labels stay 12px at any zoom
+  $("#mapsvg").setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
+  $("#cities").style.fontSize = size + "px";
+  $("#cities").innerHTML = CITIES.filter(c => c[3] || view !== "all")
+    .map(([n, lon, lat]) => `<text x="${(lon + 99) * 811.1}" y="${(37.2 - lat) * 1000}">${n}</text>`).join("");  // same projection as build_map.py
+}
+const viewBtns = $("#views").querySelectorAll("button");
+viewBtns.forEach(btn => btn.addEventListener("click", () => {
+  viewBtns.forEach(x => x.setAttribute("aria-pressed", x === btn));
+  view = btn.dataset.v; drawView();
+}));
+new ResizeObserver(drawView).observe($("#mapsvg"));
+$("#shapes").addEventListener("click", e => { const z = e.target.dataset.zip; if (z) { $("#zip").value = z; pickZip(z); } });
+$("#mapbox").addEventListener("pointermove", e => {
+  const z = e.pointerType === "mouse" && e.target.dataset.zip, tip = $("#tip");
+  tip.hidden = !z; if (!z) return;
+  tip.innerHTML = `<b class="num">${usd(hudRent(z, S.beds))}</b>${z}, ${S.beds} bedrooms`;
+  const r = $("#mapbox").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  tip.style.left = (x + 14 + tip.offsetWidth > r.width ? x - 14 - tip.offsetWidth : x + 14) + "px";
+  tip.style.top = Math.min(y + 14, r.height - tip.offsetHeight - 4) + "px";
+});
+$("#mapbox").addEventListener("pointerleave", () => $("#tip").hidden = true);
+$("#ziptable").innerHTML = `<table><thead><tr><th scope="col">ZIP</th><th scope="col">Metro</th>${[2, 3, 4, 5].map(b => `<th scope="col">${b} bd</th>`).join("")}</tr></thead><tbody>${
+  Object.keys(ZIP_FMR).map(z => `<tr><td class="num">${z}</td><td>${areaOf(z)}</td>${[2, 3, 4, 5].map(b => `<td class="num">${usd(hudRent(z, b))}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 
 // worked example ledger, from the same numbers as the calculator
 function ledger(m) {

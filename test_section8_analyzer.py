@@ -113,6 +113,12 @@ def test_site_rents_match_cache():
     cache = json.loads(s8.FMR_CACHE.read_text())
     site = json.loads(re.search(r"const ZIP_FMR = (.*);", site_script())[1])
     assert site == {z: r for c in cache.values() for z, r in c["zips"].items()}
+    # the map may lack outlines (PO box ZIPs), but must not show a ZIP HUD has no rent for
+    shapes = json.loads((s8.SITE_PAGE.parent / "zip_shapes.js").read_text(encoding="utf-8").split(" = ")[1].strip(" ;\n"))
+    for area, c in cache.items():
+        assert shapes[area] and set(shapes[area]) <= set(c["zips"])
+        assert all(d.startswith("M") for d in shapes[area].values())
+        assert all((z in shapes["OKC"] or z < "74000") == (area == "OKC") for z in c["zips"])  # how the map tells the metros apart
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
